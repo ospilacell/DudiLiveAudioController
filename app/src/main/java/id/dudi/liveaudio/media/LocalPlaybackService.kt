@@ -31,8 +31,8 @@ class LocalPlaybackService : Service() {
         createChannel()
         mediaSession = MediaSession(this, "DudiLiveAudioController").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { player?.let { runCatching { it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING) }
-                override fun onPause() { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED) }
+                override fun onPlay() { player?.let { runCatching { it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
+                override fun onPause() { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
                 override fun onSkipToNext() { if (index < uris.lastIndex) { index++; playIndex() } }
                 override fun onSkipToPrevious() { if (index > 0) { index--; playIndex() } }
                 override fun onStop() { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -50,8 +50,8 @@ class LocalPlaybackService : Service() {
                 startForeground(NOTIFICATION_ID, notification("Menyiapkan audio"))
                 playIndex()
             }
-            ACTION_PAUSE -> { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED) }
-            ACTION_RESUME -> { runCatching { player?.start() }; updatePlaybackState(PlaybackState.STATE_PLAYING) }
+            ACTION_PAUSE -> { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
+            ACTION_RESUME -> { runCatching { player?.start() }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
             ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
             ACTION_PREVIOUS -> { if (index > 0) { index--; playIndex() } }
             ACTION_STOP -> { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -92,6 +92,10 @@ class LocalPlaybackService : Service() {
     private fun stopPlayback() {
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
+    }
+
+    private fun refreshNotification(stateText: String) {
+        if (player != null) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("$stateText: ${titles.getOrNull(index) ?: \"Audio\"}"))
     }
 
     private fun updatePlaybackState(state: Int) {

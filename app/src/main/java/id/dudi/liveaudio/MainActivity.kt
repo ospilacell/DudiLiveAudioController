@@ -3,7 +3,6 @@ package id.dudi.liveaudio
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.database.Cursor
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.provider.Settings
@@ -63,6 +62,15 @@ class MainActivity : Activity() {
         })
         playlistStatus = TextView(this).apply { setPadding(0, 8, 0, 12) }
         root.addView(playlistStatus)
+        root.addView(Button(this).apply {
+            text = "Kosongkan playlist"
+            setOnClickListener {
+                playlistQueue.clear()
+                playlistStore.save(emptyList())
+                refreshPlaylistStatus()
+                status.text = "Playlist dikosongkan."
+            }
+        })
 
         listOf(
             "Play" to MediaAction.PLAY,

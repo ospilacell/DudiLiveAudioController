@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
@@ -111,7 +112,10 @@ class MainActivity : Activity() {
                 }
             }
         })
-        setContentView(root)
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(root)
+        })
         status.text = "Siap. Buka pemutar musik dan mulai putar musik untuk menguji perintah."
     }
 }

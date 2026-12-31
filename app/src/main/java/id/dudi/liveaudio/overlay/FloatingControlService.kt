@@ -24,7 +24,8 @@ class FloatingControlService: Service() {
     private var panel: View? = null
     private var panelBackground: GradientDrawable? = null
     private var opacity = 235
-    private var panelScale = 1.0f
+    private var panelWidth = 0
+    private var panelHeight = 0
     private val prefs by lazy { getSharedPreferences("floating_overlay", MODE_PRIVATE) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -34,7 +35,8 @@ class FloatingControlService: Service() {
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         opacity = prefs.getInt("opacity", 235).coerceIn(100, 245)
-        panelScale = prefs.getFloat("panel_scale", 1.0f).coerceIn(0.75f, 1.5f)
+        panelWidth = prefs.getInt("panel_width", 0).coerceAtLeast(0)
+        panelHeight = prefs.getInt("panel_height", 0).coerceAtLeast(0)
         lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -46,6 +48,8 @@ class FloatingControlService: Service() {
             x = prefs.getInt("x", 18)
             y = prefs.getInt("y", 180)
         }
+
+        if (panelWidth > 0 && panelHeight > 0) { lp.width = panelWidth; lp.height = panelHeight }
 
         val bg = GradientDrawable().apply {
             setColor(Color.argb(opacity, 25, 28, 36))
@@ -111,18 +115,21 @@ class FloatingControlService: Service() {
             setOnClickListener { stopSelf() }
         })
         panel = box
-        box.scaleX = panelScale
-        box.scaleY = panelScale
         wm.addView(box, lp)
     }
 
     private fun changePanelScale(delta: Float) {
-        panelScale = (panelScale + delta).coerceIn(0.75f, 1.5f)
-        panel?.apply {
-            scaleX = panelScale
-            scaleY = panelScale
-        }
-        prefs.edit().putFloat("panel_scale", panelScale).apply()
+        val current = panel ?: return
+        val currentWidth = if (lp.width > 0) lp.width else current.width
+        val currentHeight = if (lp.height > 0) lp.height else current.height
+        if (currentWidth <= 0 || currentHeight <= 0) return
+        val factor = 1f + delta
+        lp.width = (currentWidth * factor).toInt().coerceIn(220, 720)
+        lp.height = (currentHeight * factor).toInt().coerceIn(120, 900)
+        wm.updateViewLayout(current, lp)
+        panelWidth = lp.width
+        panelHeight = lp.height
+        prefs.edit().putInt("panel_width", panelWidth).putInt("panel_height", panelHeight).apply()
     }
 
     override fun onDestroy() {

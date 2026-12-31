@@ -7,14 +7,17 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
+import id.dudi.liveaudio.overlay.ButtonAccess
 import id.dudi.liveaudio.overlay.FloatingControlService
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private val controlButtons = mutableMapOf<MediaAction, Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +43,18 @@ class MainActivity : Activity() {
         status = TextView(this).apply { setPadding(0, 8, 0, 12) }
         root.addView(status)
 
+        val accessPrefs = getSharedPreferences(ButtonAccess.PREFS_NAME, MODE_PRIVATE)
+        root.addView(TextView(this).apply {
+            text = "Pengaturan hak akses tombol floating"
+            textSize = 16f
+            setPadding(0, 12, 0, 4)
+        })
+        root.addView(TextView(this).apply {
+            text = "Aktifkan hanya tombol yang ingin digunakan. Perubahan langsung diterapkan pada panel yang sedang tampil."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        })
+
         listOf(
             "Play" to MediaAction.PLAY,
             "Pause" to MediaAction.PAUSE,
@@ -47,12 +62,36 @@ class MainActivity : Activity() {
             "Next" to MediaAction.NEXT,
             "Stop" to MediaAction.STOP
         ).forEach { (label, action) ->
-            root.addView(Button(this).apply {
+            val checkbox = CheckBox(this).apply {
                 text = label
+                isChecked = accessPrefs.getBoolean(ButtonAccess.key(action), true)
+                setOnCheckedChangeListener { _, checked ->
+                    accessPrefs.edit().putBoolean(ButtonAccess.key(action), checked).apply()
+                    controlButtons[action]?.isEnabled = checked
+                    controlButtons[action]?.alpha = if (checked) 1f else 0.45f
+                }
+            }
+            root.addView(checkbox)
+        }
+
+        listOf(
+            "Play" to MediaAction.PLAY,
+            "Pause" to MediaAction.PAUSE,
+            "Previous" to MediaAction.PREVIOUS,
+            "Next" to MediaAction.NEXT,
+            "Stop" to MediaAction.STOP
+        ).forEach { (label, action) ->
+            val enabled = accessPrefs.getBoolean(ButtonAccess.key(action), true)
+            val button = Button(this).apply {
+                text = label
+                isEnabled = enabled
+                alpha = if (enabled) 1f else 0.45f
                 setOnClickListener {
                     status.text = "$label: ${ActiveMedia.control(this@MainActivity, action)}"
                 }
-            })
+            }
+            controlButtons[action] = button
+            root.addView(button)
         }
 
         root.addView(Button(this).apply {
@@ -73,6 +112,6 @@ class MainActivity : Activity() {
             }
         })
         setContentView(root)
-        status.text = "Siap. Buka YouTube Music dan mulai putar musik untuk menguji perintah."
+        status.text = "Siap. Buka pemutar musik dan mulai putar musik untuk menguji perintah."
     }
 }

@@ -3,7 +3,6 @@ package id.dudi.liveaudio
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.media.MediaPlayer
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.provider.Settings
@@ -14,6 +13,7 @@ import android.widget.TextView
 import android.widget.ScrollView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
+import id.dudi.liveaudio.media.LocalPlaybackService
 import id.dudi.liveaudio.overlay.FloatingControlService
 import id.dudi.liveaudio.playlist.AudioTrack
 import id.dudi.liveaudio.playlist.PlaylistQueue
@@ -24,7 +24,6 @@ class MainActivity : Activity() {
     private lateinit var playlistStatus: TextView
     private lateinit var playlistStore: PlaylistStore
     private lateinit var playlistQueue: PlaylistQueue
-    private var localPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,24 +66,22 @@ class MainActivity : Activity() {
         root.addView(playlistStatus)
         root.addView(Button(this).apply {
             text = "Putar lagu terpilih"
-            setOnClickListener { playCurrentTrack() }
+            setOnClickListener { startLocalPlaylist() }
         })
         root.addView(Button(this).apply {
             text = "Lagu sebelumnya"
             setOnClickListener {
-                if (playlistQueue.previous() != null) playCurrentTrack()
+                if (playlistQueue.previous() != null) startLocalPlaylist()
             }
         })
         root.addView(Button(this).apply {
             text = "Lagu berikutnya"
-            setOnClickListener { playNextTrack() }
+            setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_NEXT) }
         })
         root.addView(Button(this).apply {
             text = "Jeda / Lanjutkan"
             setOnClickListener {
-                localPlayer?.let { player ->
-                    if (player.isPlaying) player.pause() else runCatching { player.start() }
-                }
+                sendPlaybackCommand(LocalPlaybackService.ACTION_PAUSE)
             }
         })
         root.addView(Button(this).apply {
@@ -137,38 +134,26 @@ class MainActivity : Activity() {
         refreshPlaylistStatus()
     }
 
-    private fun playCurrentTrack() {
-        val track = playlistQueue.current()
-        if (track == null) { status.text = "Playlist masih kosong."; return }
-        runCatching { localPlayer?.release(); localPlayer = null }
-        val player = MediaPlayer()
-        localPlayer = player
-        player.setOnPreparedListener { it.start(); status.text = "Memutar: ${track.title}" }
-        player.setOnCompletionListener { playNextTrack() }
-        player.setOnErrorListener { _, what, extra ->
-            status.text = "Gagal memutar audio ($what/$extra). Periksa format dan izin file."
-            true
+    private fun startLocalPlaylist() {
+        val tracks = playlistQueue.snapshot()
+        if (tracks.isEmpty()) { status.text = "Playlist masih kosong."; return }
+        val intent = Intent(this, LocalPlaybackService::class.java).apply {
+            action = LocalPlaybackService.ACTION_PLAY_LIST
+            putStringArrayListExtra(LocalPlaybackService.EXTRA_URIS, ArrayList(tracks.map { it.uri }))
+            putStringArrayListExtra(LocalPlaybackService.EXTRA_TITLES, ArrayList(tracks.map { it.title }))
+            putExtra(LocalPlaybackService.EXTRA_INDEX, tracks.indexOf(playlistQueue.current()).coerceAtLeast(0))
         }
         try {
-            player.setDataSource(this, Uri.parse(track.uri))
-            player.prepareAsync()
-            status.text = "Menyiapkan: ${track.title}"
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            status.text = "Memulai pemutaran playlist di layanan latar depan."
         } catch (error: Exception) {
-            player.release()
-            localPlayer = null
-            status.text = "Tidak bisa membuka audio: ${error.localizedMessage ?: "URI tidak tersedia"}"
+            status.text = "Tidak dapat memulai player: ${error.localizedMessage ?: "izin sistem"}"
         }
     }
 
-    private fun playNextTrack() {
-        if (playlistQueue.next() == null) { status.text = "Playlist selesai."; return }
-        playCurrentTrack()
-    }
-
-    override fun onDestroy() {
-        localPlayer?.release()
-        localPlayer = null
-        super.onDestroy()
+    private fun sendPlaybackCommand(action: String) {
+        try { startService(Intent(this, LocalPlaybackService::class.java).setAction(action)) }
+        catch (error: Exception) { status.text = "Kontrol player gagal: ${error.localizedMessage ?: "layanan tidak aktif"}" }
     }
 
     @Deprecated("Uses the platform document picker for broad Android compatibility")

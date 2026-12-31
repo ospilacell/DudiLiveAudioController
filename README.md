@@ -45,3 +45,7 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 The current development branch adds an Android Storage Access Framework picker for user-selected local audio files. Read access is persisted so selected documents can remain listed after the app restarts. Each import accepts at most 20 new, non-duplicate tracks, and the queue model supports next/previous/remove/clear operations.
 
 This is a local-file playlist foundation only. It does **not** download YouTube Music offline files, scrape YouTube Music, or play the imported files yet. Playback integration and a lawful playlist-source workflow remain separate implementation tasks.
+
+## Initial local playback controls
+
+The development branch now includes an initial Android MediaPlayer path for user-selected local audio URIs, with play, pause/resume, previous, next, and sequential advance on completion. This first implementation is Activity-owned: playback is not yet guaranteed to continue after the app is backgrounded or the Activity is destroyed. A foreground media playback service with MediaSession/notification controls is still required before LIVE use. The floating overlay has not yet been connected to this local player.

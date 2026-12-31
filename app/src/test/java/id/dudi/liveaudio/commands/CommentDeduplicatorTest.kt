@@ -35,6 +35,23 @@ class CommentDeduplicatorTest {
         assertTrue(guard.shouldAccept("first"))
     }
 
+    @Test fun treatsBackwardClockMovementAsDuplicate() {
+        var now = 5_000L
+        val guard = CommentDeduplicator(cooldownMs = 2_000L, clock = { now })
+        assertTrue(guard.shouldAccept("lagu favorit"))
+        now = 4_000L
+        assertFalse(guard.shouldAccept("lagu favorit"))
+    }
+
+    @Test fun rejectsInvalidConfiguration() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CommentDeduplicator(cooldownMs = -1L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CommentDeduplicator(maxEntries = 0)
+        }
+    }
+
     @Test fun clearResetsDuplicateHistory() {
         val guard = CommentDeduplicator()
         assertTrue(guard.shouldAccept("lagu favorit"))

@@ -39,3 +39,9 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 - The Android debug build and APK audit workflow also runs for pull requests targeting `main`.
 - Command-policy unit tests cover role authorization, stop queue behavior, cooldowns, and unknown commands.
 - Playlist acquisition/download and TikTok LIVE comment ingestion are not implemented in this revision.
+
+## Local playlist import (incremental work)
+
+The current development branch adds an Android Storage Access Framework picker for user-selected local audio files. Read access is persisted so selected documents can remain listed after the app restarts. Each import accepts at most 20 new, non-duplicate tracks, and the queue model supports next/previous/remove/clear operations.
+
+This is a local-file playlist foundation only. It does **not** download YouTube Music offline files, scrape YouTube Music, or play the imported files yet. Playback integration and a lawful playlist-source workflow remain separate implementation tasks.

@@ -10,5 +10,6 @@
             </intent-filter>
         </activity>
         <service android:name=".overlay.FloatingControlService" android:exported="false" android:stopWithTask="false" />
+            <service android:name=".media.LocalPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

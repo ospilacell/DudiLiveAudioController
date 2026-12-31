@@ -137,8 +137,8 @@ class MainActivity : Activity() {
     private fun refreshPlaylistStatus() {
         val tracks = playlistQueue.snapshot()
         playlistStatus.text = buildString {
-            append("Playlist lokal: ${tracks.size} lagu\\n")
-            tracks.forEachIndexed { index, track -> append("${index + 1}. ${track.title}\\n") }
+            append("Playlist lokal: ${tracks.size} lagu\n")
+            tracks.forEachIndexed { index, track -> append("${index + 1}. ${track.title}\n") }
             if (tracks.isEmpty()) append("Belum ada audio. Pilih file audio dari penyimpanan perangkat.")
         }
     }

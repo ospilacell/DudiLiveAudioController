@@ -68,6 +68,7 @@ class LocalPlaybackService : Service() {
         val mp = MediaPlayer()
         player = mp
         mp.setOnPreparedListener {
+            if (player !== mp) return@setOnPreparedListener
             it.start()
             val title = titles.getOrNull(index) ?: "Audio"
             mediaSession.setMetadata(MediaMetadata.Builder()
@@ -78,10 +79,19 @@ class LocalPlaybackService : Service() {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Memutar: $title"))
         }
         mp.setOnCompletionListener {
+            if (player !== mp) return@setOnCompletionListener
             if (index < uris.lastIndex) { index++; playIndex() }
             else { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
-        mp.setOnErrorListener { _, _, _ -> stopPlayback(); updatePlaybackState(PlaybackState.STATE_ERROR); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); true }
+        mp.setOnErrorListener { source, _, _ ->
+            if (player === source) {
+                stopPlayback()
+                updatePlaybackState(PlaybackState.STATE_ERROR)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            true
+        }
         try {
             mp.setDataSource(this, Uri.parse(uris[index]))
             mp.prepareAsync()

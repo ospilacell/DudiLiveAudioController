@@ -22,16 +22,32 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Audit APK permissions and signing certificate
+      - name: Audit packaged APK, dependencies and checksum
+        shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > apk-audit.txt
-          echo "" >> apk-audit.txt
-          echo "=== APK SIGNATURE VERIFICATION ===" >> apk-audit.txt
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" >> apk-audit.txt
-          echo "" >> apk-audit.txt
-          echo "=== SOURCE MANIFEST PERMISSION DECLARATIONS ===" >> apk-audit.txt
-          grep -n "uses-permission\|service\|accessibility" app/src/main/AndroidManifest.xml >> apk-audit.txt || true
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p audit
+          {
+            echo "=== APK FILE ==="
+            ls -lh "$APK"
+            sha256sum "$APK"
+            echo
+            echo "=== PACKAGED PERMISSIONS (MERGED APK MANIFEST) ==="
+            "$TOOLS/aapt" dump permissions "$APK"
+            echo
+            echo "=== APK SIGNATURE VERIFICATION ==="
+            "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            echo
+            echo "=== SOURCE MANIFEST COMPONENTS AND PERMISSIONS ==="
+            grep -nE "uses-permission|<service|<receiver|<provider|accessibility" app/src/main/AndroidManifest.xml || true
+            echo
+            echo "=== DEPENDENCY RUNTIME CLASSPATH ==="
+            gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
+          } > audit/apk-audit.txt 2>&1
+          echo "=== APK SHA256 ===" > audit/apk-sha256.txt
+          sha256sum "$APK" >> audit/apk-sha256.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -42,5 +58,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DudiLiveAudioController-apk-audit
-          path: apk-audit.txt
+          path: audit/
           if-no-files-found: error

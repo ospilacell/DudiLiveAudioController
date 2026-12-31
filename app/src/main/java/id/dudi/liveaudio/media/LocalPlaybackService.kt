@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.media.MediaPlayer
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -21,10 +24,21 @@ class LocalPlaybackService : Service() {
     private var uris: ArrayList<String> = arrayListOf()
     private var titles: ArrayList<String> = arrayListOf()
     private var index = 0
+    private lateinit var mediaSession: MediaSession
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        mediaSession = MediaSession(this, "DudiLiveAudioController").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() { player?.let { runCatching { it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING) }
+                override fun onPause() { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED) }
+                override fun onSkipToNext() { if (index < uris.lastIndex) { index++; playIndex() } }
+                override fun onSkipToPrevious() { if (index > 0) { index--; playIndex() } }
+                override fun onStop() { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            })
+            isActive = true
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -36,8 +50,8 @@ class LocalPlaybackService : Service() {
                 startForeground(NOTIFICATION_ID, notification("Menyiapkan audio"))
                 playIndex()
             }
-            ACTION_PAUSE -> player?.takeIf { it.isPlaying }?.pause()
-            ACTION_RESUME -> runCatching { player?.start() }
+            ACTION_PAUSE -> { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED) }
+            ACTION_RESUME -> { runCatching { player?.start() }; updatePlaybackState(PlaybackState.STATE_PLAYING) }
             ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
             ACTION_PREVIOUS -> { if (index > 0) { index--; playIndex() } }
             ACTION_STOP -> { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -52,7 +66,13 @@ class LocalPlaybackService : Service() {
         player = mp
         mp.setOnPreparedListener {
             it.start()
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Memutar: ${titles.getOrNull(index) ?: "Audio"}"))
+            val title = titles.getOrNull(index) ?: "Audio"
+            mediaSession.setMetadata(MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Playlist lokal")
+                .build())
+            updatePlaybackState(PlaybackState.STATE_PLAYING)
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Memutar: $title"))
         }
         mp.setOnCompletionListener {
             if (index < uris.lastIndex) { index++; playIndex() }
@@ -74,9 +94,16 @@ class LocalPlaybackService : Service() {
         player = null
     }
 
+    private fun updatePlaybackState(state: Int) {
+        if (!::mediaSession.isInitialized) return
+        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP
+        mediaSession.setPlaybackState(PlaybackState.Builder().setActions(actions).setState(state, player?.currentPosition?.toLong() ?: 0L, if (state == PlaybackState.STATE_PLAYING) 1f else 0f).build())
+    }
+
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL_ID)
+            .setStyle(Notification.MediaStyle().setMediaSession(mediaSession.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("Dudi LIVE Audio Controller")
             .setContentText(text)
@@ -101,7 +128,7 @@ class LocalPlaybackService : Service() {
         }
     }
 
-    override fun onDestroy() { stopPlayback(); super.onDestroy() }
+    override fun onDestroy() { stopPlayback(); if (::mediaSession.isInitialized) { mediaSession.isActive = false; mediaSession.release() }; super.onDestroy() }
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {

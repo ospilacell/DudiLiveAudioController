@@ -1,7 +1,12 @@
 package id.dudi.liveaudio.overlay
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -15,9 +20,10 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import id.dudi.liveaudio.MainActivity
 import id.dudi.liveaudio.media.LocalPlaybackService
 
-class FloatingControlService: Service() {
+class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var lp: WindowManager.LayoutParams
     private var panel: View? = null
@@ -31,7 +37,22 @@ class FloatingControlService: Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
+        createNotificationChannel()
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         opacity = prefs.getInt("opacity", 235).coerceIn(100, 245)
         panelWidth = prefs.getInt("panel_width", 0).coerceAtLeast(0)
@@ -48,7 +69,10 @@ class FloatingControlService: Service() {
             y = prefs.getInt("y", 180)
         }
 
-        if (panelWidth > 0 && panelHeight > 0) { lp.width = panelWidth; lp.height = panelHeight }
+        if (panelWidth > 0 && panelHeight > 0) {
+            lp.width = panelWidth
+            lp.height = panelHeight
+        }
 
         val bg = GradientDrawable().apply {
             setColor(Color.argb(opacity, 25, 28, 36))
@@ -126,6 +150,33 @@ class FloatingControlService: Service() {
         wm.addView(box, lp)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Kontrol overlay", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openApp = PendingIntent.getActivity(
+            this,
+            7103,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Dudi LIVE Audio Controller")
+            .setContentText("Floating overlay aktif di atas aplikasi LIVE")
+            .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .build()
+    }
+
     private fun changePanelScale(delta: Float) {
         val current = panel ?: return
         val currentWidth = if (lp.width > 0) lp.width else current.width
@@ -143,6 +194,7 @@ class FloatingControlService: Service() {
     override fun onDestroy() {
         panel?.let { runCatching { wm.removeView(it) } }
         panel = null
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         super.onDestroy()
     }
 
@@ -167,12 +219,17 @@ class FloatingControlService: Service() {
                     panel?.let { wm.updateViewLayout(it, lp) }
                     return true
                 }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
                     return true
                 }
             }
             return true
         }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "floating_overlay_controls"
+        private const val NOTIFICATION_ID = 7103
     }
 }

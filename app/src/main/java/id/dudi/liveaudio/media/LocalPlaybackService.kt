@@ -95,7 +95,7 @@ class LocalPlaybackService : Service() {
     }
 
     private fun refreshNotification(stateText: String) {
-        if (player != null) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("$stateText: ${titles.getOrNull(index) ?: \"Audio\"}"))
+        if (player != null) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("$stateText: ${titles.getOrNull(index) ?: "Audio"}"))
     }
 
     private fun updatePlaybackState(state: Int) {

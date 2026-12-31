@@ -63,6 +63,15 @@ class LocalPlaybackService : Service() {
                 startForeground(NOTIFICATION_ID, notification("Menyiapkan audio"))
                 playIndex()
             }
+            ACTION_ENQUEUE_TRACK -> {
+                val uri = intent.getStringExtra(EXTRA_TRACK_URI)
+                val title = intent.getStringExtra(EXTRA_TRACK_TITLE)
+                if (!uri.isNullOrBlank() && uri !in uris) {
+                    uris.add(uri)
+                    titles.add(title?.takeIf { it.isNotBlank() } ?: "Audio")
+                    refreshNotification("Lagu ditambahkan ke antrean")
+                }
+            }
             ACTION_PAUSE -> { pauseWhenPrepared = true; player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
             ACTION_RESUME -> { pauseWhenPrepared = false; player?.let { runCatching { if (!it.isPlaying) it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
             ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
@@ -171,6 +180,7 @@ class LocalPlaybackService : Service() {
 
     companion object {
         const val ACTION_PLAY_LIST = "id.dudi.liveaudio.PLAY_LIST"
+        const val ACTION_ENQUEUE_TRACK = "id.dudi.liveaudio.ENQUEUE_TRACK"
         const val ACTION_PAUSE = "id.dudi.liveaudio.PAUSE"
         const val ACTION_RESUME = "id.dudi.liveaudio.RESUME"
         const val ACTION_NEXT = "id.dudi.liveaudio.NEXT"
@@ -179,6 +189,8 @@ class LocalPlaybackService : Service() {
         const val EXTRA_URIS = "uris"
         const val EXTRA_TITLES = "titles"
         const val EXTRA_INDEX = "index"
+        const val EXTRA_TRACK_URI = "track_uri"
+        const val EXTRA_TRACK_TITLE = "track_title"
         private const val CHANNEL_ID = "local_audio_playback"
         private const val NOTIFICATION_ID = 7102
     }

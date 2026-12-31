@@ -12,12 +12,12 @@ Open this repository in Android Studio (JDK 17, Android SDK 35). GitHub Actions 
 
 ## Permissions and privacy
 
-- **Notification Listener access:** required by Android to discover active media sessions for YouTube Music controls. The current code does not implement notification-posted/removed callbacks and does not parse message notification contents.
+- **Notification Listener access:** not requested. Media commands are sent using Android `AudioManager.dispatchMediaKeyEvent`, which avoids reading notification content. Android routes media-button events to the currently active media receiver/session; selecting YouTube Music independently is not guaranteed when another player is active.
 - **Display over other apps:** used only to show the user-started floating playback panel.
 - The Android manifest does not request `INTERNET`, contacts, SMS, call logs, microphone, or broad storage permissions. The app therefore has no app-level network permission to upload collected data.
 - Media title/artist metadata is read locally to identify the active player session. Users can revoke Notification Listener and overlay access in Android Settings at any time.
 
-The Notification Listener permission is sensitive. Google Play Protect may block sideloaded apps requesting sensitive notification access. This disclosure improves transparency but does not guarantee Play Protect approval; the app must be reviewed by Google if it is incorrectly flagged.
+The previous build requested Notification Listener access, which Google identifies as a sensitive permission that can trigger automatic blocking for internet-sideloaded APKs. The current branch removes that service and permission. This reduces that specific trigger but does not guarantee Play Protect approval; all APKs still need normal security review.
 
 ## Limitations
 

@@ -1,24 +1,35 @@
 # Dudi LIVE Audio Controller
 
-Android companion controller for media playback while StreamingIn and TikTok LIVE run on the same phone. StreamingIn is not modified.
+Android companion controller intended to provide a floating media-control panel while StreamingIn and TikTok LIVE are used on the same phone. The app does not modify StreamingIn.
 
-## Status
+## Current implementation status
 
-Initial native Android source scaffold. MediaSession control and floating overlay are included; TikTok LIVE comment ingestion is not implemented because no supported connector has been integrated. Device validation is still required.
+- Native Android app with package ID `id.dudi.liveaudio`.
+- User-started floating overlay with drag-to-move, saved position, transparency control, and close action.
+- Play, pause, previous, next, and stop buttons send standard Android media-button events through `AudioManager.dispatchMediaKeyEvent`.
+- The media command is routed by Android to the active media-button receiver/session. The app does not currently select a specific player such as YouTube Music, so the result depends on which player is active and supports the requested action.
+- A command policy/gate data model exists in source, but no TikTok comment connector or live-comment ingestion is integrated. Therefore viewer comments do not currently trigger playback commands.
+- Device validation is still required, including simultaneous use with StreamingIn on the target Samsung and Redmi devices.
 
 ## Build
 
-Open this repository in Android Studio (JDK 17, Android SDK 35). GitHub Actions workflow builds a debug APK on pushes and manual runs.
+Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a **debug APK** on pushes to `main` and on manual runs. The debug artifact is for testing, not a production release.
 
 ## Permissions and privacy
 
-- **Notification Listener access:** not requested. Media commands are sent using Android `AudioManager.dispatchMediaKeyEvent`, which avoids reading notification content. Android routes media-button events to the currently active media receiver/session; selecting YouTube Music independently is not guaranteed when another player is active.
-- **Display over other apps:** used only to show the user-started floating playback panel.
-- The Android manifest does not request `INTERNET`, contacts, SMS, call logs, microphone, or broad storage permissions. The app therefore has no app-level network permission to upload collected data.
-- Media title/artist metadata is read locally to identify the active player session. Users can revoke Notification Listener and overlay access in Android Settings at any time.
+- The manifest requests `SYSTEM_ALERT_WINDOW` so the user can explicitly enable and display the floating panel.
+- The manifest does not request Notification Listener, INTERNET, contacts, SMS, call logs, microphone, or broad storage permissions.
+- Playback controls send Android media-button events. The current implementation does not read notification content or media title/artist metadata.
+- No TikTok comments, account data, or viewer information are collected by the current implementation because no TikTok comment integration is present.
 
-The previous build requested Notification Listener access, which Google identifies as a sensitive permission that can trigger automatic blocking for internet-sideloaded APKs. The current branch removes that service and permission. This reduces that specific trigger but does not guarantee Play Protect approval; all APKs still need normal security review.
+## Release and Play Protect
 
-## Limitations
+The current workflow produces a debug APK. It is not a Play Store release build and does not use a project-owned release signing key. A release signing setup must use a stable private key stored securely outside the repository; never commit a keystore or passwords to source control.
 
-Media controls work only when a player exposes an active MediaSession and the requested action. Overlay behavior varies by Android version/manufacturer. No playlist import or TikTok comment automation is claimed yet.
+A successful GitHub Actions build does not mean Google Play Protect has approved the APK. Play Protect decisions depend on the exact warning and app analysis; signing a release APK is good release practice but is not a guaranteed way to remove a warning. Review the exact warning, declared permissions, app behavior, and dependency contents before requesting a Google review/appeal if appropriate.
+
+## Known limitations
+
+- Overlay behavior and media-key routing vary by Android version and device manufacturer.
+- No playlist import, TikTok comment automation, or direct StreamingIn integration is implemented.
+- A green CI build confirms compilation and artifact upload only; it does not prove the app works correctly on a physical device.

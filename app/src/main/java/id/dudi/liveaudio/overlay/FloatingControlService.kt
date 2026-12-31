@@ -72,7 +72,7 @@ class FloatingControlService: Service() {
                 textSize = 12f
                 minWidth = 40
                 setPadding(1, 0, 1, 0)
-                setOnClickListener { ActiveMedia.control(action) }
+                setOnClickListener { ActiveMedia.control(this@FloatingControlService, action) }
             })
         }
         box.addView(row)

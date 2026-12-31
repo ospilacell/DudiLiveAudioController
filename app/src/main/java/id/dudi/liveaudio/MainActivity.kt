@@ -21,6 +21,7 @@ class MainActivity:Activity(){
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.TOP;setPadding(24,28,24,24)}
   root.addView(TextView(this).apply{text="Dudi LIVE Audio Controller";textSize=22f})
   root.addView(TextView(this).apply{text="Panel pendamping StreamingIn • YouTube Music / media session";textSize=13f})
+  root.addView(TextView(this).apply{text="PRIVASI: Akses Notification Listener dipakai untuk mendeteksi sesi media aktif agar tombol Play/Pause/Next/Previous/Stop berfungsi. Kode aplikasi saat ini tidak memiliki izin INTERNET dan tidak mengirim isi notifikasi ke server. Izin overlay hanya dipakai untuk menampilkan panel kontrol.";textSize=12f;setPadding(0,16,0,12)})
   status=TextView(this).apply{setPadding(0,20,0,12)};root.addView(status)
   root.addView(Button(this).apply{text="Aktifkan akses Media Session";setOnClickListener{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}})
   players=Spinner(this);root.addView(players)

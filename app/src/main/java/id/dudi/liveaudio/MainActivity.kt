@@ -159,8 +159,12 @@ class MainActivity : Activity() {
     }
 
     private fun sendPlaybackCommand(action: String) {
-        try { startService(Intent(this, LocalPlaybackService::class.java).setAction(action)) }
-        catch (error: Exception) { status.text = "Kontrol player gagal: ${error.localizedMessage ?: "layanan tidak aktif"}" }
+        try {
+            val command = Intent(this, LocalPlaybackService::class.java).setAction(action)
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
+        } catch (error: Exception) {
+            status.text = "Kontrol player gagal: ${error.localizedMessage ?: "layanan tidak aktif"}"
+        }
     }
 
     @Deprecated("Uses the platform document picker for broad Android compatibility")

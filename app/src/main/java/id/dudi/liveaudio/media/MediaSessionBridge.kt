@@ -20,12 +20,13 @@ class MediaSessionBridge: NotificationListenerService() {
 }
 
 object ActiveMedia {
+ private const val TARGET_PACKAGE = "com.google.android.apps.youtube.music"
  @Volatile private var controllers:List<MediaController> = emptyList()
- @Volatile var selectedPackage:String? = null
+ @Volatile var selectedPackage:String? = TARGET_PACKAGE
  fun attach(service:NotificationListenerService){
   val manager=service.getSystemService(MediaSessionManager::class.java) ?: return
   val component=ComponentName(service,MediaSessionBridge::class.java)
-  fun refresh(list:List<MediaController>?){ controllers=list ?: emptyList(); if(selectedPackage==null) selectedPackage=controllers.firstOrNull()?.packageName }
+  fun refresh(list:List<MediaController>?){ controllers=list?.filter { it.packageName == TARGET_PACKAGE } ?: emptyList(); selectedPackage=TARGET_PACKAGE }
   runCatching { refresh(manager.getActiveSessions(component)) }
   runCatching { manager.addOnActiveSessionsChangedListener({ refresh(it) },component,Handler(Looper.getMainLooper())) }
  }

@@ -2,6 +2,7 @@ package id.dudi.liveaudio.overlay
 
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -18,19 +19,28 @@ import android.widget.TextView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
 
-class FloatingControlService: Service() {
+class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var lp: WindowManager.LayoutParams
     private var panel: View? = null
     private var panelBackground: GradientDrawable? = null
     private var opacity = 235
     private val prefs by lazy { getSharedPreferences("floating_overlay", MODE_PRIVATE) }
+    private val buttonPrefs by lazy { getSharedPreferences(ButtonAccess.PREFS_NAME, MODE_PRIVATE) }
+    private val controlButtons = mutableMapOf<MediaAction, Button>()
+
+    private val buttonAccessListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in MediaAction.entries.map(ButtonAccess::key)) refreshButtonStates()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         opacity = prefs.getInt("opacity", 235).coerceIn(100, 245)
         lp = WindowManager.LayoutParams(
@@ -66,14 +76,29 @@ class FloatingControlService: Service() {
         box.addView(head)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("▶" to MediaAction.PLAY, "Ⅱ" to MediaAction.PAUSE, "⏮" to MediaAction.PREVIOUS, "⏭" to MediaAction.NEXT, "■" to MediaAction.STOP).forEach { (label, action) ->
-            row.addView(Button(this@FloatingControlService).apply {
+        listOf(
+            "▶" to MediaAction.PLAY,
+            "Ⅱ" to MediaAction.PAUSE,
+            "⏮" to MediaAction.PREVIOUS,
+            "⏭" to MediaAction.NEXT,
+            "■" to MediaAction.STOP
+        ).forEach { (label, action) ->
+            val enabled = ButtonAccess.isEnabled(buttonPrefs, action)
+            val button = Button(this@FloatingControlService).apply {
                 text = label
                 textSize = 12f
                 minWidth = 40
                 setPadding(1, 0, 1, 0)
-                setOnClickListener { ActiveMedia.control(this@FloatingControlService, action) }
-            })
+                isEnabled = enabled
+                alpha = if (enabled) 1f else 0.45f
+                setOnClickListener {
+                    if (ButtonAccess.isEnabled(buttonPrefs, action)) {
+                        ActiveMedia.control(this@FloatingControlService, action)
+                    }
+                }
+            }
+            controlButtons[action] = button
+            row.addView(button)
         }
         box.addView(row)
         box.addView(Button(this).apply {
@@ -94,9 +119,20 @@ class FloatingControlService: Service() {
         })
         panel = box
         wm.addView(box, lp)
+        buttonPrefs.registerOnSharedPreferenceChangeListener(buttonAccessListener)
+    }
+
+    private fun refreshButtonStates() {
+        controlButtons.forEach { (action, button) ->
+            val enabled = ButtonAccess.isEnabled(buttonPrefs, action)
+            button.isEnabled = enabled
+            button.alpha = if (enabled) 1f else 0.45f
+        }
     }
 
     override fun onDestroy() {
+        buttonPrefs.unregisterOnSharedPreferenceChangeListener(buttonAccessListener)
+        controlButtons.clear()
         panel?.let { runCatching { wm.removeView(it) } }
         panel = null
         super.onDestroy()

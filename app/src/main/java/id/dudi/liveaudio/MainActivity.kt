@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
 import id.dudi.liveaudio.overlay.FloatingControlService
@@ -69,6 +70,12 @@ class MainActivity : Activity() {
             setOnClickListener { playCurrentTrack() }
         })
         root.addView(Button(this).apply {
+            text = "Lagu sebelumnya"
+            setOnClickListener {
+                if (playlistQueue.previous() != null) playCurrentTrack()
+            }
+        })
+        root.addView(Button(this).apply {
             text = "Lagu berikutnya"
             setOnClickListener { playNextTrack() }
         })
@@ -122,7 +129,10 @@ class MainActivity : Activity() {
                 }
             }
         })
-        setContentView(root)
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(root)
+        })
         status.text = "Siap. Impor audio yang tersedia di perangkat untuk menyiapkan playlist lokal."
         refreshPlaylistStatus()
     }

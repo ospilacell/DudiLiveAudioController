@@ -29,6 +29,14 @@ class CommentDeduplicator(
      * treated conservatively as a duplicate rather than bypassing the guard.
      */
     @Synchronized
+    fun isDuplicate(comment: String): Boolean {
+        val key = normalize(comment)
+        if (key.isEmpty()) return true
+        val previous = seenAt[key] ?: return false
+        return clock() - previous < cooldownMs
+    }
+
+    @Synchronized
     fun shouldAccept(comment: String): Boolean {
         val key = normalize(comment)
         if (key.isEmpty()) return false

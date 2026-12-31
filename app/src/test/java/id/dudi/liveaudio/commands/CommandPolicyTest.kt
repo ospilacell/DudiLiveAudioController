@@ -21,9 +21,9 @@ class CommandPolicyTest {
     @Test fun userAndGlobalCooldownsAreEnforced() {
         val gate = CommandGate()
         assertTrue(gate.accept(IncomingCommand("a", LiveRole.HOST, "!play", 1_000)))
-        assertFalse(gate.accept(IncomingCommand("a", LiveRole.HOST, "!next", 4_000)))
+        assertFalse(gate.accept(IncomingCommand("a", LiveRole.HOST, "!next", 2_500)))
         assertFalse(gate.accept(IncomingCommand("b", LiveRole.HOST, "!play", 1_500)))
-        assertTrue(gate.accept(IncomingCommand("b", LiveRole.HOST, "!play", 4_000)))
+        assertTrue(gate.accept(IncomingCommand("b", LiveRole.HOST, "!play", 1_800)))
     }
 
     @Test fun hostCommandsArePrioritized() {

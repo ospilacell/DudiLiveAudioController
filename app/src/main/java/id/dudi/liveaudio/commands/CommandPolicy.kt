@@ -66,7 +66,7 @@ class CommandGate(private val policy: CommandPolicy = CommandPolicy()) {
             queue.clear()
         }
 
-        if (queue.size >= policy.maxQueue) queue.removeFirst()
+        if (queue.size >= policy.maxQueue) queue.removeLast()
 
         val accepted = AcceptedCommand(command, input.role, input.userId, input.atMs)
         if (input.role == LiveRole.HOST) queue.addFirst(accepted) else queue.addLast(accepted)

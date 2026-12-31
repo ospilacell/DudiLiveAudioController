@@ -29,10 +29,18 @@ class SongRequestInboxTest {
         assertEquals(SongRequestResult.DUPLICATE_TRACK, inbox.submit("request Separuh Aku", tracks))
     }
 
-    @Test fun allowsTrackAgainAfterItLeavesPendingQueue() {
+    @Test fun rejectsSameTrackAgainAfterPollWithinSession() {
         val inbox = SongRequestInbox()
         inbox.submit("putar Separuh Aku", tracks)
         assertEquals(tracks[1], inbox.poll())
+        assertEquals(SongRequestResult.DUPLICATE_TRACK, inbox.submit("request Separuh Aku", tracks))
+    }
+
+    @Test fun allowsTrackAgainAfterSessionReset() {
+        val inbox = SongRequestInbox()
+        inbox.submit("putar Separuh Aku", tracks)
+        inbox.poll()
+        inbox.clear()
         assertEquals(SongRequestResult.QUEUED, inbox.submit("request Separuh Aku", tracks))
     }
 

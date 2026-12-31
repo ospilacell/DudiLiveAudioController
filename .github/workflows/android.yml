@@ -22,9 +22,25 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Audit APK permissions and signing certificate
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > apk-audit.txt
+          echo "" >> apk-audit.txt
+          echo "=== APK SIGNATURE VERIFICATION ===" >> apk-audit.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" >> apk-audit.txt
+          echo "" >> apk-audit.txt
+          echo "=== SOURCE MANIFEST PERMISSION DECLARATIONS ===" >> apk-audit.txt
+          grep -n "uses-permission\|service\|accessibility" app/src/main/AndroidManifest.xml >> apk-audit.txt || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: DudiLiveAudioController-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload APK audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: DudiLiveAudioController-apk-audit
+          path: apk-audit.txt
           if-no-files-found: error

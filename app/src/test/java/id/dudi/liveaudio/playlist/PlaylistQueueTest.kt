@@ -13,6 +13,14 @@ class PlaylistQueueTest {
         assertEquals(20, q.size())
     }
 
+    @Test fun existingTracksDoNotConsumeTheTwentyNewTrackLimit() {
+        val q = PlaylistQueue(listOf(track(1)))
+        val batch = listOf(track(1)) + (2..22).map(::track) + track(2)
+        assertEquals(20, q.addBatch(batch))
+        assertEquals(21, q.size())
+        assertEquals(track(1), q.current())
+    }
+
     @Test fun nextAndPreviousKeepCurrentWithinBounds() {
         val q = PlaylistQueue(listOf(track(1), track(2)))
         assertEquals(track(1), q.current())

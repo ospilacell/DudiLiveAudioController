@@ -20,8 +20,12 @@ class PlaylistQueue(initialTracks: List<AudioTrack> = emptyList()) {
 
     @Synchronized fun addBatch(batch: List<AudioTrack>, maxBatchSize: Int = 20): Int {
         require(maxBatchSize > 0) { "maxBatchSize must be positive" }
-        val accepted = batch.distinctBy { it.id }.take(maxBatchSize)
-            .filterNot { candidate -> tracks.any { it.id == candidate.id } }
+        val existingIds = tracks.mapTo(HashSet()) { it.id }
+        val accepted = batch.asSequence()
+            .filterNot { it.id in existingIds }
+            .distinctBy { it.id }
+            .take(maxBatchSize)
+            .toList()
         tracks.addAll(accepted)
         if (currentIndex == -1 && tracks.isNotEmpty()) currentIndex = 0
         return accepted.size

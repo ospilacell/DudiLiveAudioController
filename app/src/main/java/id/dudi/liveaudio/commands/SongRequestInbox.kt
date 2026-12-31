@@ -23,6 +23,7 @@ class SongRequestInbox(
     fun submit(comment: String, tracks: List<AudioTrack>): SongRequestResult {
         // Do not consume a comment's dedupe window when it cannot be queued.
         // This lets a viewer retry after the playlist changes or queue space opens.
+        if (deduplicator.isDuplicate(comment)) return SongRequestResult.DUPLICATE_COMMENT
         val match = SongRequestMatcher.match(comment, tracks) ?: return SongRequestResult.NO_MATCH
         if (match.id in pendingIds || match.id in recentAcceptedTrackIds) return SongRequestResult.DUPLICATE_TRACK
         if (pending.size >= maxPending) return SongRequestResult.QUEUE_FULL

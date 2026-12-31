@@ -1,0 +1,111 @@
+package id.dudi.liveaudio.media
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import id.dudi.liveaudio.MainActivity
+
+/**
+ * Foreground playback owner. Keeps local audio alive while the Activity is backgrounded.
+ * This is a minimal service; media-session integration and overlay binding are follow-up work.
+ */
+class LocalPlaybackService : Service() {
+    private var player: MediaPlayer? = null
+    private var uris: ArrayList<String> = arrayListOf()
+    private var titles: ArrayList<String> = arrayListOf()
+    private var index = 0
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PLAY_LIST -> {
+                uris = intent.getStringArrayListExtra(EXTRA_URIS) ?: arrayListOf()
+                titles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: arrayListOf()
+                index = intent.getIntExtra(EXTRA_INDEX, 0).coerceAtLeast(0)
+                startForeground(NOTIFICATION_ID, notification("Menyiapkan audio"))
+                playIndex()
+            }
+            ACTION_PAUSE -> player?.takeIf { it.isPlaying }?.pause()
+            ACTION_RESUME -> runCatching { player?.start() }
+            ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
+            ACTION_PREVIOUS -> { if (index > 0) { index--; playIndex() } }
+            ACTION_STOP -> { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun playIndex() {
+        if (index !in uris.indices) { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return }
+        stopPlayback()
+        val mp = MediaPlayer()
+        player = mp
+        mp.setOnPreparedListener {
+            it.start()
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Memutar: ${titles.getOrNull(index) ?: "Audio"}"))
+        }
+        mp.setOnCompletionListener {
+            if (index < uris.lastIndex) { index++; playIndex() }
+            else { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        }
+        mp.setOnErrorListener { _, _, _ -> stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); true }
+        try {
+            mp.setDataSource(this, Uri.parse(uris[index]))
+            mp.prepareAsync()
+        } catch (_: Exception) {
+            stopPlayback()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun stopPlayback() {
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
+    }
+
+    private fun notification(text: String): Notification {
+        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Dudi LIVE Audio Controller")
+            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+        else @Suppress("DEPRECATION") Notification.Builder(this)
+            .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Dudi LIVE Audio Controller")
+            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Pemutaran audio", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    override fun onDestroy() { stopPlayback(); super.onDestroy() }
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_PLAY_LIST = "id.dudi.liveaudio.PLAY_LIST"
+        const val ACTION_PAUSE = "id.dudi.liveaudio.PAUSE"
+        const val ACTION_RESUME = "id.dudi.liveaudio.RESUME"
+        const val ACTION_NEXT = "id.dudi.liveaudio.NEXT"
+        const val ACTION_PREVIOUS = "id.dudi.liveaudio.PREVIOUS"
+        const val ACTION_STOP = "id.dudi.liveaudio.STOP"
+        const val EXTRA_URIS = "uris"
+        const val EXTRA_TITLES = "titles"
+        const val EXTRA_INDEX = "index"
+        private const val CHANNEL_ID = "local_audio_playback"
+        private const val NOTIFICATION_ID = 7102
+    }
+}

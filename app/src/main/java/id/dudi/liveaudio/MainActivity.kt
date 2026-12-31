@@ -70,19 +70,23 @@ class MainActivity : Activity() {
         })
         root.addView(Button(this).apply {
             text = "Lagu sebelumnya"
-            setOnClickListener {
-                if (playlistQueue.previous() != null) startLocalPlaylist()
-            }
+            setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_PREVIOUS) }
         })
         root.addView(Button(this).apply {
             text = "Lagu berikutnya"
             setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_NEXT) }
         })
         root.addView(Button(this).apply {
-            text = "Jeda / Lanjutkan"
-            setOnClickListener {
-                sendPlaybackCommand(LocalPlaybackService.ACTION_PAUSE)
-            }
+            text = "Jeda"
+            setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_PAUSE) }
+        })
+        root.addView(Button(this).apply {
+            text = "Lanjutkan"
+            setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_RESUME) }
+        })
+        root.addView(Button(this).apply {
+            text = "Stop player"
+            setOnClickListener { sendPlaybackCommand(LocalPlaybackService.ACTION_STOP) }
         })
         root.addView(Button(this).apply {
             text = "Kosongkan playlist"

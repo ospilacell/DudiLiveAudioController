@@ -51,6 +51,11 @@ This is a local-file playlist foundation. It does **not** download YouTube Music
 
 `SongRequestMatcher` normalizes viewer text and matches a complete title phrase against the local playlist; ambiguous matches are rejected. `CommentDeduplicator` suppresses repeated normalized comments for a cooldown window. `SongRequestInbox` holds up to 32 pending requests by default, rejects duplicate track IDs while pending and for a bounded recent session history, and allows retry when a queue-full or no-match condition is resolved. The inbox is in-memory and is not persisted across process restarts. No component currently supplies TikTok comments to this inbox, and no adapter currently drains the inbox into `LocalPlaybackService`.
 
+
+### Active playback enqueue hook
+
+`LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. A caller can append a locally accessible track to the active playback session without restarting the current item; an already queued URI is ignored. This is a service-level hook only: `SongRequestInbox` is not yet connected to a TikTok comment source or to this action, and requests cannot start playback when no local playback session is active.
+
 ## Android-only LIVE comment integration (planned, not implemented)
 
 The project is intended to remain phone-only. TikFinity Desktop's local Event API is not a viable direct transport for an Android-only setup because it expects the desktop application and its local WebSocket endpoint.

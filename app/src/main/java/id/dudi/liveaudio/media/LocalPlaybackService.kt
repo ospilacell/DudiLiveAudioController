@@ -42,7 +42,14 @@ class LocalPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent != null && intent.action != ACTION_PLAY_LIST) {
+        val action = intent?.action
+        // Overlay buttons can be tapped before a local playlist has started. Do not
+        // leave an empty foreground service/notification running for those commands.
+        if (action != ACTION_PLAY_LIST && action != ACTION_STOP && player == null) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (intent != null && action != ACTION_PLAY_LIST) {
             startForeground(NOTIFICATION_ID, notification("Menghubungkan kontrol audio"))
         }
         when (intent?.action) {

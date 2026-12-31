@@ -33,3 +33,9 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 - Overlay behavior and media-key routing vary by Android version and device manufacturer.
 - No playlist import, TikTok comment automation, or direct StreamingIn integration is implemented.
 - A green CI build confirms compilation and artifact upload only; it does not prove the app works correctly on a physical device.
+
+## Pull request validation
+
+- The Android debug build and APK audit workflow also runs for pull requests targeting `main`.
+- Command-policy unit tests cover role authorization, stop queue behavior, cooldowns, and unknown commands.
+- Playlist acquisition/download and TikTok LIVE comment ingestion are not implemented in this revision.

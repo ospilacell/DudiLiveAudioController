@@ -126,7 +126,8 @@ class MainActivity : Activity() {
             text = "Tampilkan Floating Overlay"
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) {
-                    startService(Intent(this@MainActivity, FloatingControlService::class.java))
+                    val overlayIntent = Intent(this@MainActivity, FloatingControlService::class.java)
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(overlayIntent) else startService(overlayIntent)
                     status.text = "Floating overlay dijalankan."
                 } else {
                     status.text = "Aktifkan izin overlay terlebih dahulu."

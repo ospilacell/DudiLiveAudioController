@@ -8,7 +8,7 @@ Android companion controller intended to provide a floating media-control panel 
 - User-started floating overlay with drag-to-move, saved position, transparency, A−/A+ size controls, and media transport buttons.
 - Local playlist import uses Android's document picker for audio files the user can access. Each import accepts up to 20 new unique tracks; playlist entries can be reviewed, removed, and cleared.
 - Local playback is owned by a foreground Android service using `MediaPlayer`, with `MediaSession` metadata and notification/system transport controls. Sequential next/previous and completion handling are implemented.
-- A command policy/gate data model and unit tests exist, but TikTok comment ingestion and viewer-to-song-request matching are not integrated. Viewer comments therefore do not currently control playback.
+- Pure Kotlin Song Request foundations exist: normalized title matching, a bounded in-memory request inbox (32 pending by default), repeated-comment cooldown, and per-session duplicate-track protection. These components have unit tests but are not connected to a TikTok comment source or the playback service. Viewer comments therefore do not currently control playback.
 - No direct StreamingIn API integration is implemented. The app remains a companion controller.
 - Device validation is still required, including simultaneous use with StreamingIn on the target Samsung A23 and Redmi 9C.
 
@@ -38,7 +38,7 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 ## Pull request validation
 
 - The Android debug build and APK audit workflow also runs for pull requests targeting `main`.
-- Command-policy unit tests cover role authorization, stop queue behavior, cooldowns, and unknown commands.
+- Unit tests cover command policy, title matching (including accents and ambiguous titles), comment deduplication, request queue limits, retry behavior, and session-level duplicate-track protection.
 - Playlist acquisition/download and TikTok LIVE comment ingestion are not implemented in this revision.
 
 ## Local playlist import (incremental work)
@@ -46,6 +46,10 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 The current development branch adds an Android Storage Access Framework picker for user-selected local audio files. Read access is persisted so selected documents can remain listed after the app restarts. Each import accepts at most 20 new, non-duplicate tracks, and the queue model supports next/previous/remove/clear operations.
 
 This is a local-file playlist foundation. It does **not** download YouTube Music offline files or scrape YouTube Music. Playback of user-selected local audio is implemented through the foreground service described below.
+
+## Song Request processing foundation (implemented, not yet connected to LIVE/player)
+
+`SongRequestMatcher` normalizes viewer text and matches a complete title phrase against the local playlist; ambiguous matches are rejected. `CommentDeduplicator` suppresses repeated normalized comments for a cooldown window. `SongRequestInbox` holds up to 32 pending requests by default, rejects duplicate track IDs while pending and for a bounded recent session history, and allows retry when a queue-full or no-match condition is resolved. The inbox is in-memory and is not persisted across process restarts. No component currently supplies TikTok comments to this inbox, and no adapter currently drains the inbox into `LocalPlaybackService`.
 
 ## Android-only LIVE comment integration (planned, not implemented)
 

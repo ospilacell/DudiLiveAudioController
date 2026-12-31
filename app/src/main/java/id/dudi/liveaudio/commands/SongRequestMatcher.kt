@@ -16,9 +16,12 @@ object SongRequestMatcher {
         val normalizedComment = normalize(comment)
         if (normalizedComment.length < MIN_QUERY_LENGTH) return null
 
+        // Match complete normalized title phrases, not accidental substrings
+        // inside a longer word (for example, title "aku" in "laguaku").
+        val commentPhrase = " $normalizedComment "
         val matches = tracks.filter { track ->
             val title = normalize(track.title)
-            title.length >= MIN_QUERY_LENGTH && normalizedComment.contains(title)
+            title.length >= MIN_QUERY_LENGTH && commentPhrase.contains(" $title ")
         }
         return matches.singleOrNull()
     }

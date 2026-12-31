@@ -81,8 +81,16 @@ class LocalPlaybackService : Service() {
             .setContentTitle("Dudi LIVE Audio Controller")
             .setContentText(text)
             .setContentIntent(open)
+            .addAction(android.R.drawable.ic_media_previous, "Sebelumnya", commandPendingIntent(ACTION_PREVIOUS, 2))
+            .addAction(android.R.drawable.ic_media_pause, "Jeda", commandPendingIntent(ACTION_PAUSE, 3))
+            .addAction(android.R.drawable.ic_media_next, "Berikutnya", commandPendingIntent(ACTION_NEXT, 4))
             .setOngoing(true)
             .build()
+    }
+
+    private fun commandPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val command = Intent(this, LocalPlaybackService::class.java).setAction(action)
+        return PendingIntent.getService(this, requestCode, command, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun createChannel() {

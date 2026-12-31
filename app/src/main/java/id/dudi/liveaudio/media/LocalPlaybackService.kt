@@ -42,7 +42,7 @@ class LocalPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACTION_PLAY_LIST && intent?.action != ACTION_STOP) {
+        if (intent != null && intent.action != ACTION_PLAY_LIST) {
             startForeground(NOTIFICATION_ID, notification("Menghubungkan kontrol audio"))
         }
         when (intent?.action) {

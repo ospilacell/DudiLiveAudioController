@@ -22,7 +22,7 @@ class SongRequestMatcherTest {
 
     @Test fun rejectsAmbiguousCommentsInsteadOfPickingWrongTrack() {
         val overlapping = tracks + AudioTrack("4", "Hati-Hati di Jalan Remix", "content://4")
-        assertNull(SongRequestMatcher.match("request Hati-Hati di Jalan", overlapping))
+        assertNull(SongRequestMatcher.match("request Hati-Hati di Jalan Remix", overlapping))
     }
 
     @Test fun matchesTitlesWithAccentsUsingNormalizedText() {

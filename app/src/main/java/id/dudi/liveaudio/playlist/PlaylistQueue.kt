@@ -12,7 +12,7 @@ data class AudioTrack(
 
 class PlaylistQueue(initialTracks: List<AudioTrack> = emptyList()) {
     private val tracks = initialTracks.toMutableList()
-    private var currentIndex = -1
+    private var currentIndex = if (tracks.isEmpty()) -1 else 0
 
     @Synchronized fun snapshot(): List<AudioTrack> = tracks.toList()
     @Synchronized fun current(): AudioTrack? = tracks.getOrNull(currentIndex)

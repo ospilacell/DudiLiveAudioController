@@ -1,41 +1,35 @@
 package id.dudi.liveaudio.media
 
-import android.content.ComponentName
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
-import android.service.notification.NotificationListenerService
-
-data class PlayerInfo(val packageName:String,val title:String,val artist:String,val actions:Long,val state:Int)
+import android.content.Context
+import android.media.AudioManager
+import android.view.KeyEvent
 
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS, STOP }
-sealed class MediaResult { data object Sent:MediaResult(); data object NoSession:MediaResult(); data object Unsupported:MediaResult(); data class Failed(val message:String):MediaResult() }
-
-class MediaSessionBridge: NotificationListenerService() {
- override fun onListenerConnected(){ super.onListenerConnected(); ActiveMedia.attach(this) }
- override fun onListenerDisconnected(){ ActiveMedia.detach(); super.onListenerDisconnected() }
+sealed class MediaResult {
+    data object Sent : MediaResult()
+    data class Failed(val message: String) : MediaResult()
 }
 
+/**
+ * Sends standard Android media-button events.
+ * This avoids Notification Listener access and does not read notifications.
+ * Android routes the event to the current media-button receiver/session.
+ */
 object ActiveMedia {
- private const val TARGET_PACKAGE = "com.google.android.apps.youtube.music"
- @Volatile private var controllers:List<MediaController> = emptyList()
- @Volatile var selectedPackage:String? = TARGET_PACKAGE
- fun attach(service:NotificationListenerService){
-  val manager=service.getSystemService(MediaSessionManager::class.java) ?: return
-  val component=ComponentName(service,MediaSessionBridge::class.java)
-  fun refresh(list:List<MediaController>?){ controllers=list?.filter { it.packageName == TARGET_PACKAGE } ?: emptyList(); selectedPackage=TARGET_PACKAGE }
-  runCatching { refresh(manager.getActiveSessions(component)) }
-  runCatching { manager.addOnActiveSessionsChangedListener({ refresh(it) },component,Handler(Looper.getMainLooper())) }
- }
- fun detach(){ controllers=emptyList() }
- fun players():List<PlayerInfo> = controllers.map { c -> val m=c.metadata; val s=c.playbackState; PlayerInfo(c.packageName,m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "(judul tidak tersedia)",m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "",s?.actions ?: 0L,s?.state ?: PlaybackState.STATE_NONE) }
- fun control(action:MediaAction):MediaResult {
-  val c=controllers.firstOrNull { it.packageName==selectedPackage } ?: return MediaResult.NoSession
-  val flag=when(action){MediaAction.PLAY->PlaybackState.ACTION_PLAY;MediaAction.PAUSE->PlaybackState.ACTION_PAUSE;MediaAction.NEXT->PlaybackState.ACTION_SKIP_TO_NEXT;MediaAction.PREVIOUS->PlaybackState.ACTION_SKIP_TO_PREVIOUS;MediaAction.STOP->PlaybackState.ACTION_STOP}
-  if((c.playbackState?.actions ?: 0L) and flag == 0L) return MediaResult.Unsupported
-  return runCatching { when(action){MediaAction.PLAY->c.transportControls.play();MediaAction.PAUSE->c.transportControls.pause();MediaAction.NEXT->c.transportControls.skipToNext();MediaAction.PREVIOUS->c.transportControls.skipToPrevious();MediaAction.STOP->c.transportControls.stop()}; MediaResult.Sent }.getOrElse { MediaResult.Failed(it.message ?: "Media control failed") }
- }
+    fun control(context: Context, action: MediaAction): MediaResult {
+        val keyCode = when (action) {
+            MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            MediaAction.STOP -> KeyEvent.KEYCODE_MEDIA_STOP
+        }
+        return runCatching {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val downTime = android.os.SystemClock.uptimeMillis()
+            audio.dispatchMediaKeyEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audio.dispatchMediaKeyEvent(KeyEvent(android.os.SystemClock.uptimeMillis(), downTime, KeyEvent.ACTION_UP, keyCode, 0))
+            MediaResult.Sent
+        }.getOrElse { MediaResult.Failed(it.message ?: "Media command failed") }
+    }
 }

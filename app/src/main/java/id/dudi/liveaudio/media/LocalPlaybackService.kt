@@ -95,19 +95,29 @@ class LocalPlaybackService : Service() {
             else { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
         mp.setOnErrorListener { source, _, _ ->
-            if (player === source) {
-                stopPlayback()
-                updatePlaybackState(PlaybackState.STATE_ERROR)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
+            if (player === source) advanceAfterFailure(source)
             true
         }
         try {
             mp.setDataSource(this, Uri.parse(uris[index]))
             mp.prepareAsync()
         } catch (_: Exception) {
-            stopPlayback()
+            if (player === mp) advanceAfterFailure(mp)
+        }
+    }
+
+    /**
+     * Skip a track that cannot be opened or decoded instead of abandoning the
+     * rest of the user's playlist. Stop cleanly when the failed item was last.
+     */
+    private fun advanceAfterFailure(failedPlayer: MediaPlayer) {
+        if (player !== failedPlayer) return
+        stopPlayback()
+        if (index < uris.lastIndex) {
+            index++
+            playIndex()
+        } else {
+            updatePlaybackState(PlaybackState.STATE_ERROR)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }

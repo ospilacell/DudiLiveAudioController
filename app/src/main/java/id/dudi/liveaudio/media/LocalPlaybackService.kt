@@ -76,12 +76,13 @@ class LocalPlaybackService : Service() {
 
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Dudi LIVE Audio Controller")
-            .setContentText(text).setContentIntent(open).setOngoing(true).build()
-        else @Suppress("DEPRECATION") Notification.Builder(this)
-            .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Dudi LIVE Audio Controller")
-            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Dudi LIVE Audio Controller")
+            .setContentText(text)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
     }
 
     private fun createChannel() {

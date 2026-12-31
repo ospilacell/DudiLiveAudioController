@@ -17,7 +17,7 @@ import id.dudi.liveaudio.MainActivity
 
 /**
  * Foreground playback owner. Keeps local audio alive while the Activity is backgrounded.
- * This is a minimal service; media-session integration and overlay binding are follow-up work.
+ * Exposes Android MediaSession metadata and transport controls for system media surfaces.
  */
 class LocalPlaybackService : Service() {
     private var player: MediaPlayer? = null
@@ -35,7 +35,7 @@ class LocalPlaybackService : Service() {
                 override fun onPause() { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED) }
                 override fun onSkipToNext() { if (index < uris.lastIndex) { index++; playIndex() } }
                 override fun onSkipToPrevious() { if (index > 0) { index--; playIndex() } }
-                override fun onStop() { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                override fun onStop() { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             })
             isActive = true
         }
@@ -54,7 +54,7 @@ class LocalPlaybackService : Service() {
             ACTION_RESUME -> { runCatching { player?.start() }; updatePlaybackState(PlaybackState.STATE_PLAYING) }
             ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
             ACTION_PREVIOUS -> { if (index > 0) { index--; playIndex() } }
-            ACTION_STOP -> { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            ACTION_STOP -> { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
         return START_NOT_STICKY
     }
@@ -76,9 +76,9 @@ class LocalPlaybackService : Service() {
         }
         mp.setOnCompletionListener {
             if (index < uris.lastIndex) { index++; playIndex() }
-            else { stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            else { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
-        mp.setOnErrorListener { _, _, _ -> stopPlayback(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); true }
+        mp.setOnErrorListener { _, _, _ -> stopPlayback(); updatePlaybackState(PlaybackState.STATE_ERROR); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); true }
         try {
             mp.setDataSource(this, Uri.parse(uris[index]))
             mp.prepareAsync()

@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var playlistStatus: TextView
     private lateinit var playlistStore: PlaylistStore
     private lateinit var playlistQueue: PlaylistQueue
+    private lateinit var playlistItemsContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,8 +63,10 @@ class MainActivity : Activity() {
                 startActivityForResult(intent, REQUEST_IMPORT_AUDIO)
             }
         })
-        playlistStatus = TextView(this).apply { setPadding(0, 8, 0, 12) }
+        playlistStatus = TextView(this).apply { setPadding(0, 8, 0, 8) }
         root.addView(playlistStatus)
+        playlistItemsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(playlistItemsContainer)
         root.addView(Button(this).apply {
             text = "Putar lagu terpilih"
             setOnClickListener { startLocalPlaylist() }
@@ -171,8 +174,9 @@ class MainActivity : Activity() {
         } ?: data.data?.let(selected::add)
         val imported = selected.mapNotNull { uri ->
             runCatching {
-                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                if (flags != 0) resolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                if (flags == 0) return@runCatching null
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val title = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: uri.lastPathSegment ?: "Audio"
@@ -187,11 +191,32 @@ class MainActivity : Activity() {
 
     private fun refreshPlaylistStatus() {
         val tracks = playlistQueue.snapshot()
-        playlistStatus.text = buildString {
-            append("Playlist lokal: ${tracks.size} lagu\n")
-            tracks.forEachIndexed { index, track -> append("${index + 1}. ${track.title}\n") }
-            if (tracks.isEmpty()) append("Belum ada audio. Pilih file audio dari penyimpanan perangkat.")
+        playlistStatus.text = "Playlist lokal: ${tracks.size} lagu (maksimal 20 per impor)"
+        playlistItemsContainer.removeAllViews()
+        tracks.forEachIndexed { index, track ->
+            playlistItemsContainer.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = "${index + 1}. ${track.title}"
+                    textSize = 14f
+                    setPadding(0, 6, 8, 6)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(this@MainActivity).apply {
+                    text = "Hapus"
+                    setOnClickListener {
+                        playlistQueue.remove(track.id)
+                        playlistStore.save(playlistQueue.snapshot())
+                        refreshPlaylistStatus()
+                        status.text = "Lagu dihapus dari playlist."
+                    }
+                })
+            })
         }
+        if (tracks.isEmpty()) playlistItemsContainer.addView(TextView(this).apply {
+            text = "Belum ada audio. Pilih file audio dari penyimpanan perangkat."
+            textSize = 13f
+        })
     }
 
     companion object {

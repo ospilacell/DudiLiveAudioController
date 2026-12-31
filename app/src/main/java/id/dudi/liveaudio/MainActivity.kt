@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         playlistItemsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(playlistItemsContainer)
         root.addView(Button(this).apply {
-            text = "Putar lagu terpilih"
+            text = "Putar playlist lokal"
             setOnClickListener { startLocalPlaylist() }
         })
         root.addView(Button(this).apply {

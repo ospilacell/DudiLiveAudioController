@@ -85,7 +85,7 @@ class FloatingControlService: Service() {
                 textSize = 12f
                 minWidth = 40
                 setPadding(1, 0, 1, 0)
-                setOnClickListener { startService(Intent(this@FloatingControlService, LocalPlaybackService::class.java).setAction(action)) }
+                setOnClickListener {\n                    val command = Intent(this@FloatingControlService, LocalPlaybackService::class.java).setAction(action)\n                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)\n                }
             })
         }
         box.addView(row)

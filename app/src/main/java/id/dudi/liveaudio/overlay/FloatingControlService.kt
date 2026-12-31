@@ -24,6 +24,7 @@ class FloatingControlService: Service() {
     private var panel: View? = null
     private var panelBackground: GradientDrawable? = null
     private var opacity = 235
+    private var panelScale = 1.0f
     private val prefs by lazy { getSharedPreferences("floating_overlay", MODE_PRIVATE) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -33,6 +34,7 @@ class FloatingControlService: Service() {
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         opacity = prefs.getInt("opacity", 235).coerceIn(100, 245)
+        panelScale = prefs.getFloat("panel_scale", 1.0f).coerceIn(0.75f, 1.5f)
         lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -57,10 +59,12 @@ class FloatingControlService: Service() {
             background = bg
         }
         val head = TextView(this).apply {
-            text = "Dudi Audio  ⋮  (geser)"
+            text = "Dudi Audio  ⋮  (tekan & geser)"
             setTextColor(Color.WHITE)
             textSize = 13f
-            setPadding(8, 8, 8, 10)
+            setPadding(12, 14, 12, 16)
+            minHeight = 52
+            gravity = Gravity.CENTER_VERTICAL
         }
         head.setOnTouchListener(Drag())
         box.addView(head)
@@ -76,6 +80,20 @@ class FloatingControlService: Service() {
             })
         }
         box.addView(row)
+        box.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(Button(this@FloatingControlService).apply {
+                text = "A−"
+                contentDescription = "Perkecil panel"
+                setOnClickListener { changePanelScale(-0.1f) }
+            }, LinearLayout.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(this@FloatingControlService).apply {
+                text = "A+"
+                contentDescription = "Perbesar panel"
+                setOnClickListener { changePanelScale(0.1f) }
+            }, LinearLayout.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT, 1f))
+        })
         box.addView(Button(this).apply {
             text = "Transparansi"
             textSize = 11f
@@ -93,7 +111,18 @@ class FloatingControlService: Service() {
             setOnClickListener { stopSelf() }
         })
         panel = box
+        box.scaleX = panelScale
+        box.scaleY = panelScale
         wm.addView(box, lp)
+    }
+
+    private fun changePanelScale(delta: Float) {
+        panelScale = (panelScale + delta).coerceIn(0.75f, 1.5f)
+        panel?.apply {
+            scaleX = panelScale
+            scaleY = panelScale
+        }
+        prefs.edit().putFloat("panel_scale", panelScale).apply()
     }
 
     override fun onDestroy() {

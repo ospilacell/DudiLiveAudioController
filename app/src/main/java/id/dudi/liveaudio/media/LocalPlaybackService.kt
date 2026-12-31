@@ -24,6 +24,8 @@ class LocalPlaybackService : Service() {
     private var uris: ArrayList<String> = arrayListOf()
     private var titles: ArrayList<String> = arrayListOf()
     private var index = 0
+    // A pause request may arrive while MediaPlayer is still preparing asynchronously.
+    private var pauseWhenPrepared = false
     private lateinit var mediaSession: MediaSession
 
     override fun onCreate() {
@@ -31,8 +33,8 @@ class LocalPlaybackService : Service() {
         createChannel()
         mediaSession = MediaSession(this, "DudiLiveAudioController").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { player?.let { runCatching { it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
-                override fun onPause() { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
+                override fun onPlay() { pauseWhenPrepared = false; player?.let { runCatching { if (!it.isPlaying) it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
+                override fun onPause() { pauseWhenPrepared = true; player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
                 override fun onSkipToNext() { if (index < uris.lastIndex) { index++; playIndex() } }
                 override fun onSkipToPrevious() { if (index > 0) { index--; playIndex() } }
                 override fun onStop() { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -57,11 +59,12 @@ class LocalPlaybackService : Service() {
                 uris = intent.getStringArrayListExtra(EXTRA_URIS) ?: arrayListOf()
                 titles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: arrayListOf()
                 index = intent.getIntExtra(EXTRA_INDEX, 0).coerceAtLeast(0)
+                pauseWhenPrepared = false
                 startForeground(NOTIFICATION_ID, notification("Menyiapkan audio"))
                 playIndex()
             }
-            ACTION_PAUSE -> { player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
-            ACTION_RESUME -> { runCatching { player?.start() }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
+            ACTION_PAUSE -> { pauseWhenPrepared = true; player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }
+            ACTION_RESUME -> { pauseWhenPrepared = false; player?.let { runCatching { if (!it.isPlaying) it.start() } }; updatePlaybackState(PlaybackState.STATE_PLAYING); refreshNotification("Memutar") }
             ACTION_NEXT -> { if (index < uris.lastIndex) { index++; playIndex() } }
             ACTION_PREVIOUS -> { if (index > 0) { index--; playIndex() } }
             ACTION_STOP -> { stopPlayback(); updatePlaybackState(PlaybackState.STATE_STOPPED); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -76,14 +79,15 @@ class LocalPlaybackService : Service() {
         player = mp
         mp.setOnPreparedListener {
             if (player !== mp) return@setOnPreparedListener
-            it.start()
+            if (!pauseWhenPrepared) it.start()
             val title = titles.getOrNull(index) ?: "Audio"
             mediaSession.setMetadata(MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, "Playlist lokal")
                 .build())
-            updatePlaybackState(PlaybackState.STATE_PLAYING)
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Memutar: $title"))
+            val state = if (pauseWhenPrepared) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING
+            updatePlaybackState(state)
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("${if (pauseWhenPrepared) "Dijeda" else "Memutar"}: $title"))
         }
         mp.setOnCompletionListener {
             if (player !== mp) return@setOnCompletionListener

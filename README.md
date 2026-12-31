@@ -47,6 +47,22 @@ The current development branch adds an Android Storage Access Framework picker f
 
 This is a local-file playlist foundation. It does **not** download YouTube Music offline files or scrape YouTube Music. Playback of user-selected local audio is implemented through the foreground service described below.
 
+## Android-only LIVE comment integration (planned, not implemented)
+
+The project is intended to remain phone-only. TikFinity Desktop's local Event API is not a viable direct transport for an Android-only setup because it expects the desktop application and its local WebSocket endpoint.
+
+A possible Android-side research path is an explicitly user-started screen-capture session using Android MediaProjection and on-device OCR. This is not implemented in the current APK and must not be treated as a working TikTok comment connector. Before implementation, a device prototype must verify that TikTok LIVE actually renders comment text in the captured frames while StreamingIn and the controller are in use.
+
+Implementation requirements if that feasibility test passes:
+- Request MediaProjection consent through Android's system UI for each capture session and show a persistent, user-visible foreground notification.
+- Process frames locally; do not upload screenshots, comments, or viewer identifiers.
+- Restrict OCR to the visible comment region, throttle frame processing, and avoid retaining raw screenshots.
+- Feed only extracted comment text into the existing pure SongRequestMatcher; reject ambiguous matches and deduplicate requests before enqueueing.
+- Provide an obvious stop control and stop capture when the user ends the session.
+- Validate CPU/RAM/battery use on Samsung A23 and Redmi 9C before enabling continuous LIVE use.
+
+Important limitations: MediaProjection/OCR can only read text that is actually visible in captured frames. It cannot guarantee complete comment delivery, recover comments that have scrolled away, or provide viewer role/identity reliably. If TikTok obscures or excludes comments from capture, this approach must be rejected rather than bypassing app protections.
+
 ## Local playback service
 
 The development branch includes a foreground Android `MediaPlayer` service for user-selected local audio URIs, with play, pause/resume, previous, next, stop, and sequential advance on completion. Android `MediaSession` metadata and notification transport controls are exposed. The floating overlay sends transport commands to this service. This integration still needs physical-device testing, especially while StreamingIn is active and the phone is under memory pressure.

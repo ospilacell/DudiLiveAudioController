@@ -3,6 +3,8 @@ package id.dudi.liveaudio
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.database.Cursor
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -12,12 +14,20 @@ import android.widget.TextView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
 import id.dudi.liveaudio.overlay.FloatingControlService
+import id.dudi.liveaudio.playlist.AudioTrack
+import id.dudi.liveaudio.playlist.PlaylistQueue
+import id.dudi.liveaudio.playlist.PlaylistStore
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var playlistStatus: TextView
+    private lateinit var playlistStore: PlaylistStore
+    private lateinit var playlistQueue: PlaylistQueue
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        playlistStore = PlaylistStore(this)
+        playlistQueue = PlaylistQueue(playlistStore.load())
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP
@@ -39,6 +49,20 @@ class MainActivity : Activity() {
         })
         status = TextView(this).apply { setPadding(0, 8, 0, 12) }
         root.addView(status)
+        root.addView(Button(this).apply {
+            text = "Impor audio dari perangkat"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "audio/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, REQUEST_IMPORT_AUDIO)
+            }
+        })
+        playlistStatus = TextView(this).apply { setPadding(0, 8, 0, 12) }
+        root.addView(playlistStatus)
 
         listOf(
             "Play" to MediaAction.PLAY,
@@ -73,6 +97,45 @@ class MainActivity : Activity() {
             }
         })
         setContentView(root)
-        status.text = "Siap. Buka YouTube Music dan mulai putar musik untuk menguji perintah."
+        status.text = "Siap. Impor audio yang tersedia di perangkat untuk menyiapkan playlist lokal."
+        refreshPlaylistStatus()
+    }
+
+    @Deprecated("Uses the platform document picker for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT_AUDIO || resultCode != RESULT_OK || data == null) return
+        val resolver = contentResolver
+        val selected = mutableListOf<Uri>()
+        data.clipData?.let { clip ->
+            for (index in 0 until clip.itemCount) selected.add(clip.getItemAt(index).uri)
+        } ?: data.data?.let(selected::add)
+        val imported = selected.mapNotNull { uri ->
+            runCatching {
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                if (flags != 0) resolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val title = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: uri.lastPathSegment ?: "Audio"
+                AudioTrack(uri.toString(), title, uri.toString())
+            }.getOrNull()
+        }
+        val accepted = playlistQueue.addBatch(imported, 20)
+        playlistStore.save(playlistQueue.snapshot())
+        status.text = "$accepted audio ditambahkan. Maksimal 20 audio per impor."
+        refreshPlaylistStatus()
+    }
+
+    private fun refreshPlaylistStatus() {
+        val tracks = playlistQueue.snapshot()
+        playlistStatus.text = buildString {
+            append("Playlist lokal: ${tracks.size} lagu\\n")
+            tracks.forEachIndexed { index, track -> append("${index + 1}. ${track.title}\\n") }
+            if (tracks.isEmpty()) append("Belum ada audio. Pilih file audio dari penyimpanan perangkat.")
+        }
+    }
+
+    companion object {
+        private const val REQUEST_IMPORT_AUDIO = 4102
     }
 }

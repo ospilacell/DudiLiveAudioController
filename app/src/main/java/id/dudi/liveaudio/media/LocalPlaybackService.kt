@@ -66,16 +66,32 @@ class LocalPlaybackService : Service() {
             ACTION_ENQUEUE_TRACK -> {
                 val uri = intent.getStringExtra(EXTRA_TRACK_URI)
                 val title = intent.getStringExtra(EXTRA_TRACK_TITLE)
-                if (!uri.isNullOrBlank() && uri !in uris) {
-                    uris.add(uri)
-                    titles.add(title?.takeIf { it.isNotBlank() } ?: "Audio")
-                    if (player == null && uris.size == 1) {
-                        index = 0
-                        pauseWhenPrepared = false
-                        startForeground(NOTIFICATION_ID, notification("Menyiapkan permintaan lagu"))
-                        playIndex()
-                    } else {
-                        refreshNotification("Lagu ditambahkan ke antrean")
+                if (!uri.isNullOrBlank()) {
+                    val requestedTitle = title?.takeIf { it.isNotBlank() } ?: "Audio"
+                    val existingIndex = uris.indexOf(uri)
+                    when {
+                        player == null -> {
+                            if (existingIndex < 0) {
+                                uris.add(uri)
+                                titles.add(requestedTitle)
+                            }
+                            index = existingIndex.takeIf { it >= 0 } ?: uris.lastIndex
+                            pauseWhenPrepared = false
+                            startForeground(NOTIFICATION_ID, notification("Menyiapkan permintaan lagu"))
+                            playIndex()
+                        }
+                        existingIndex == index -> refreshNotification("Lagu sudah sedang diputar")
+                        else -> {
+                            if (existingIndex >= 0) {
+                                uris.removeAt(existingIndex)
+                                if (existingIndex < index) index--
+                                titles.removeAt(existingIndex)
+                            }
+                            val insertAt = (index + 1).coerceAtMost(uris.size)
+                            uris.add(insertAt, uri)
+                            titles.add(insertAt, requestedTitle)
+                            refreshNotification("Permintaan ditambahkan setelah lagu ini")
+                        }
                     }
                 }
             }

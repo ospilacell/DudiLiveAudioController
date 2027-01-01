@@ -34,13 +34,17 @@ object MediaSessionArtwork {
                 ?: metadata.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
             val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?.takeIf { it.isNotBlank() }
-                ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+                ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                    ?.takeIf { it.isNotBlank() }
+                ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE).orEmpty()
 
-            // Media apps use different standard metadata keys for the same artwork.
-            // Prefer display artwork, then album art, then generic artwork.
-            val artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-                ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            // A broken/oversized artwork parcel must not discard valid title and artist metadata.
+            // Media apps use different standard keys for the same cover image.
+            val artwork = runCatching {
+                metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                    ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            }.getOrNull()
 
             if (title.isBlank() && artist.isBlank() && artwork == null) {
                 null

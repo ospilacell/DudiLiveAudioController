@@ -13,10 +13,9 @@ object MediaSessionArtwork {
     fun current(context: Context): TrackDisplay? {
         val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return null
         val component = ComponentName(context, MediaSessionNotificationListener::class.java)
-        val allowed = TextUtils.SimpleStringSplitter(':').run {
-            setString(enabled)
-            asSequence().any { ComponentName.unflattenFromString(it) == component }
-        }
+        // SimpleStringSplitter is an Iterator, not an Iterable/Sequence. Convert the
+        // colon-delimited secure setting directly so this compiles on the CI Kotlin toolchain.
+        val allowed = enabled.split(':').any { ComponentName.unflattenFromString(it) == component }
         if (!allowed) return null
         return runCatching {
             val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager

@@ -21,7 +21,7 @@ Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Ac
 - The manifest requests `SYSTEM_ALERT_WINDOW` so the user can explicitly enable and display the floating panel.
 - The app declares an Android `NotificationListenerService`; the user must explicitly enable Dudi Audio under Notification Access so Android can expose active media sessions through `MediaSessionManager`. The app code uses that access for YouTube Music metadata and transport controls; it does not inspect or store other notification contents. The manifest does not request INTERNET, contacts, SMS, call logs, microphone, or broad storage permissions.
 - Local playback metadata is exposed through Android MediaSession for system media controls. The app does not read notification content.
-- The OCR preview does not connect to TikTok accounts or a TikTok API. It processes only a cropped portion of the screen frames that Android allows the user to capture. It does not upload or persist screenshots, recognized comment text, or viewer identifiers. The app still does not request INTERNET permission.
+- The OCR preview does not connect to TikTok accounts or a TikTok API. Android 13+ users must grant notification permission so the active capture session remains visible with a stop action; every session also requires fresh MediaProjection consent. It processes only a cropped portion of screen frames locally and does not upload or persist screenshots, recognized comment text, or viewer identifiers. The app still does not request INTERNET permission.
 
 ## Release and Play Protect
 

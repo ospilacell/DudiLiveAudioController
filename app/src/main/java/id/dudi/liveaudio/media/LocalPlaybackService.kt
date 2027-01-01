@@ -47,7 +47,7 @@ class LocalPlaybackService : Service() {
         val action = intent?.action
         // Overlay buttons can be tapped before a local playlist has started. Do not
         // leave an empty foreground service/notification running for those commands.
-        if (action != ACTION_PLAY_LIST && action != ACTION_STOP && player == null) {
+        if (action != ACTION_PLAY_LIST && action != ACTION_STOP && action != ACTION_ENQUEUE_TRACK && player == null) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -69,7 +69,14 @@ class LocalPlaybackService : Service() {
                 if (!uri.isNullOrBlank() && uri !in uris) {
                     uris.add(uri)
                     titles.add(title?.takeIf { it.isNotBlank() } ?: "Audio")
-                    refreshNotification("Lagu ditambahkan ke antrean")
+                    if (player == null && uris.size == 1) {
+                        index = 0
+                        pauseWhenPrepared = false
+                        startForeground(NOTIFICATION_ID, notification("Menyiapkan permintaan lagu"))
+                        playIndex()
+                    } else {
+                        refreshNotification("Lagu ditambahkan ke antrean")
+                    }
                 }
             }
             ACTION_PAUSE -> { pauseWhenPrepared = true; player?.takeIf { it.isPlaying }?.pause(); updatePlaybackState(PlaybackState.STATE_PAUSED); refreshNotification("Dijeda") }

@@ -168,6 +168,12 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
+            text = "Izinkan metadata & cover YouTube Music"
+            setOnClickListener {
+                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+            }
+        })
+        root.addView(Button(this).apply {
             text = "Buka YouTube Music"
             setOnClickListener {
                 val ytmIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")

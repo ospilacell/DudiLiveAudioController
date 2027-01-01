@@ -21,7 +21,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import id.dudi.liveaudio.MainActivity
-import id.dudi.liveaudio.media.LocalPlaybackService
+import id.dudi.liveaudio.media.ActiveMedia
+import id.dudi.liveaudio.media.MediaAction
 
 class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
@@ -98,11 +99,11 @@ class FloatingControlService : Service() {
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
-            "▶" to LocalPlaybackService.ACTION_RESUME,
-            "Ⅱ" to LocalPlaybackService.ACTION_PAUSE,
-            "⏮" to LocalPlaybackService.ACTION_PREVIOUS,
-            "⏭" to LocalPlaybackService.ACTION_NEXT,
-            "■" to LocalPlaybackService.ACTION_STOP
+            "▶" to MediaAction.PLAY,
+            "Ⅱ" to MediaAction.PAUSE,
+            "⏮" to MediaAction.PREVIOUS,
+            "⏭" to MediaAction.NEXT,
+            "■" to MediaAction.STOP
         ).forEach { (label, action) ->
             row.addView(Button(this@FloatingControlService).apply {
                 text = label
@@ -110,8 +111,9 @@ class FloatingControlService : Service() {
                 minWidth = 40
                 setPadding(1, 0, 1, 0)
                 setOnClickListener {
-                    val command = Intent(this@FloatingControlService, LocalPlaybackService::class.java).setAction(action)
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
+                    // Control the currently active Android media session (e.g. YouTube Music),
+                    // not the app's separate local-file MediaPlayer.
+                    ActiveMedia.control(this@FloatingControlService, action)
                 }
             })
         }

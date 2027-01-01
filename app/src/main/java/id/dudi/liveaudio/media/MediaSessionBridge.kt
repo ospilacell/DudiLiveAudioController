@@ -1,8 +1,9 @@
 package id.dudi.liveaudio.media
 
+import android.content.ComponentName
 import android.content.Context
-import android.media.AudioManager
-import android.view.KeyEvent
+import android.media.session.MediaSessionManager
+import android.provider.Settings
 
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS, STOP }
 sealed class MediaResult {
@@ -11,25 +12,40 @@ sealed class MediaResult {
 }
 
 /**
- * Sends standard Android media-button events.
- * This avoids Notification Listener access and does not read notifications.
- * Android routes the event to the current media-button receiver/session.
+ * Sends transport commands to YouTube Music's active Android MediaSession.
+ * The user must enable this app as a notification listener in Android settings;
+ * this grants access to active media sessions, not permission to read notification text.
  */
 object ActiveMedia {
+    private const val YOUTUBE_MUSIC_PACKAGE = "com.google.android.apps.youtube.music"
+
     fun control(context: Context, action: MediaAction): MediaResult {
-        val keyCode = when (action) {
-            MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
-            MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
-            MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
-            MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            MediaAction.STOP -> KeyEvent.KEYCODE_MEDIA_STOP
+        val component = ComponentName(context, MediaSessionNotificationListener::class.java)
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+
+        if (!enabled) {
+            return MediaResult.Failed("Aktifkan akses media Dudi Audio di Pengaturan Akses Notifikasi Android.")
         }
+
         return runCatching {
-            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val downTime = android.os.SystemClock.uptimeMillis()
-            audio.dispatchMediaKeyEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0))
-            audio.dispatchMediaKeyEvent(KeyEvent(android.os.SystemClock.uptimeMillis(), downTime, KeyEvent.ACTION_UP, keyCode, 0))
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val controller = manager.getActiveSessions(component).firstOrNull {
+                it.packageName == YOUTUBE_MUSIC_PACKAGE
+            } ?: return MediaResult.Failed("Sesi YouTube Music belum aktif. Putar lagu atau playlist terlebih dahulu.")
+
+            when (action) {
+                MediaAction.PLAY -> controller.transportControls.play()
+                MediaAction.PAUSE -> controller.transportControls.pause()
+                MediaAction.NEXT -> controller.transportControls.skipToNext()
+                MediaAction.PREVIOUS -> controller.transportControls.skipToPrevious()
+                MediaAction.STOP -> controller.transportControls.stop()
+            }
             MediaResult.Sent
-        }.getOrElse { MediaResult.Failed(it.message ?: "Media command failed") }
+        }.getOrElse {
+            MediaResult.Failed(it.message ?: "Perintah ke sesi YouTube Music gagal.")
+        }
     }
 }

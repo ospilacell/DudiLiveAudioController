@@ -3,7 +3,7 @@ on:
   push:
     branches: [ main, fix/overlay-resize-drag, feat/local-live-comment-ocr ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, fix/overlay-resize-drag ]
   workflow_dispatch:
 jobs:
   build:

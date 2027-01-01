@@ -37,21 +37,28 @@ class FloatingControlService : Service() {
     private val artworkView by lazy { ImageView(this) }
     private val trackText by lazy { TextView(this) }
     private val artistText by lazy { TextView(this) }
-    private val artworkHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var artworkThread: android.os.HandlerThread? = null
+    private var artworkHandler: android.os.Handler? = null
     private val artworkRefresh = object : Runnable {
         override fun run() {
-            MediaSessionArtwork.current(this@FloatingControlService)?.let { track ->
-                trackText.text = track.title.ifBlank { "YouTube Music" }
-                artistText.text = track.artist
-                artworkView.setImageBitmap(track.artwork)
-                artworkView.visibility = if (track.artwork == null) View.GONE else View.VISIBLE
-            } ?: run {
-                trackText.text = "Buka YouTube Music untuk menampilkan lagu"
-                artistText.text = "Aktifkan akses notifikasi media bila diminta"
-                artworkView.setImageDrawable(null)
-                artworkView.visibility = View.GONE
+            // Binder/session metadata lookup runs off the UI thread to avoid jank on lower-RAM phones.
+            val track = MediaSessionArtwork.current(this@FloatingControlService)
+            mainHandler.post {
+                if (panel == null) return@post
+                if (track != null) {
+                    trackText.text = track.title.ifBlank { "YouTube Music" }
+                    artistText.text = track.artist
+                    artworkView.setImageBitmap(track.artwork)
+                    artworkView.visibility = if (track.artwork == null) View.GONE else View.VISIBLE
+                } else {
+                    trackText.text = "Buka YouTube Music untuk menampilkan lagu"
+                    artistText.text = "Aktifkan akses notifikasi media bila diminta"
+                    artworkView.setImageDrawable(null)
+                    artworkView.visibility = View.GONE
+                }
             }
-            artworkHandler.postDelayed(this, 1500)
+            artworkHandler?.postDelayed(this, 2000)
         }
     }
     private val prefs by lazy { getSharedPreferences("floating_overlay", MODE_PRIVATE) }
@@ -75,6 +82,9 @@ class FloatingControlService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+
+        artworkThread = android.os.HandlerThread("DudiMediaMetadata").apply { start() }
+        artworkHandler = android.os.Handler(artworkThread!!.looper)
 
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         opacity = prefs.getInt("opacity", 235).coerceIn(100, 245)
@@ -146,7 +156,7 @@ class FloatingControlService : Service() {
             maxLines = 1
         }
         box.addView(artistText)
-        artworkHandler.post(artworkRefresh)
+        artworkHandler?.post(artworkRefresh)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
@@ -164,7 +174,12 @@ class FloatingControlService : Service() {
                 setOnClickListener {
                     // Control the currently active Android media session (e.g. YouTube Music),
                     // not the app's separate local-file MediaPlayer.
-                    ActiveMedia.control(this@FloatingControlService, action)
+                    when (val result = ActiveMedia.control(this@FloatingControlService, action)) {
+                        is id.dudi.liveaudio.media.MediaResult.Failed -> android.widget.Toast.makeText(
+                            this@FloatingControlService, result.message, android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        id.dudi.liveaudio.media.MediaResult.Sent -> Unit
+                    }
                 }
             })
         }
@@ -245,7 +260,8 @@ class FloatingControlService : Service() {
     }
 
     override fun onDestroy() {
-        artworkHandler.removeCallbacks(artworkRefresh)
+        artworkHandler?.removeCallbacks(artworkRefresh)
+        artworkThread?.quitSafely()
         panel?.let { runCatching { wm.removeView(it) } }
         panel = null
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)

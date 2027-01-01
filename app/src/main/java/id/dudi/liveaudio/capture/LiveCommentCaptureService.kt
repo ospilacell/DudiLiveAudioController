@@ -24,7 +24,6 @@ import android.content.pm.ServiceInfo
 import id.dudi.liveaudio.MainActivity
 import id.dudi.liveaudio.commands.SongRequestInbox
 import id.dudi.liveaudio.commands.SongRequestResult
-import id.dudi.liveaudio.media.LocalPlaybackService
 import id.dudi.liveaudio.playlist.PlaylistStore
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -200,17 +199,10 @@ class LiveCommentCaptureService : Service() {
         when (val result = inbox.submit(text, tracks)) {
             SongRequestResult.QUEUED -> {
                 val track = inbox.poll() ?: return
-                val command = Intent(this, LocalPlaybackService::class.java).apply {
-                    action = LocalPlaybackService.ACTION_ENQUEUE_TRACK
-                    putExtra(LocalPlaybackService.EXTRA_TRACK_URI, track.uri)
-                    putExtra(LocalPlaybackService.EXTRA_TRACK_TITLE, track.title)
-                }
-                try {
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
-                    updateNotice("Permintaan cocok: ${track.title}")
-                } catch (_: Exception) {
-                    updateNotice("Cocok: ${track.title}, tetapi player gagal dimulai")
-                }
+                // Android exposes transport controls for an active YouTube Music session,
+                // but no public API for searching or enqueueing a requested catalogue item.
+                // Do not silently switch playback to the separate local-file player.
+                updateNotice("Request dikenali: ${track.title} • cari judul ini di YouTube Music")
             }
             SongRequestResult.DUPLICATE_COMMENT, SongRequestResult.DUPLICATE_TRACK -> Unit
             SongRequestResult.NO_MATCH -> {

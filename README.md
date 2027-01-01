@@ -60,17 +60,16 @@ This is a local-file playlist foundation. It does **not** download YouTube Music
 
 The project is intended to remain phone-only. TikFinity Desktop's local Event API is not a viable direct transport for an Android-only setup because it expects the desktop application and its local WebSocket endpoint.
 
-A possible Android-side research path is an explicitly user-started screen-capture session using Android MediaProjection and on-device OCR. This is not implemented in the current APK and must not be treated as a working TikTok comment connector. Before implementation, a device prototype must verify that TikTok LIVE actually renders comment text in the captured frames while StreamingIn and the controller are in use.
+The development branch now contains an explicitly user-started Android MediaProjection service and bundled Latin ML Kit OCR. The app requests Android screen-capture consent for each session, shows a persistent foreground notification with a stop action, crops a fixed lower-left region of each captured frame, throttles OCR to roughly one frame every 1.5 seconds, and passes recognized text through the existing song matcher and duplicate protection. The OCR model is bundled in the APK so first-use recognition does not require a model download.
 
-Implementation requirements if that feasibility test passes:
-- Request MediaProjection consent through Android's system UI for each capture session and show a persistent, user-visible foreground notification.
-- Process frames locally; do not upload screenshots, comments, or viewer identifiers.
-- Restrict OCR to the visible comment region, throttle frame processing, and avoid retaining raw screenshots.
-- Feed only extracted comment text into the existing pure SongRequestMatcher; reject ambiguous matches and deduplicate requests before enqueueing.
-- Provide an obvious stop control and stop capture when the user ends the session.
-- Validate CPU/RAM/battery use on Samsung A23 and Redmi 9C before enabling continuous LIVE use.
+Privacy safeguards:
+- The user must approve each capture session through Android's system UI; no silent or boot-time capture is performed.
+- Only the configured lower-left crop is passed to OCR. Raw frames are released after cropping; cropped bitmaps are released after recognition.
+- Recognized text is transient in memory only. Screenshots, comment text, account data, and viewer identifiers are not uploaded or persisted.
+- The app does not request INTERNET permission.
+- The persistent notification and in-app control provide a stop action.
 
-Important limitations: MediaProjection/OCR can only read text that is actually visible in captured frames and inside the configured crop. It cannot guarantee complete comment delivery, recover comments that have scrolled away, or provide viewer role/identity. The current crop is a starting estimate, not a device-calibrated region. If TikTok obscures or excludes comments from capture, or the crop does not isolate comments reliably, this approach must be rejected or redesigned using normal user-visible settings—not by bypassing app protections. Do not treat this preview as ready for unattended LIVE playback until physical-device validation passes.
+This is an experimental prototype, not yet a validated TikTok comment connector. The crop is a starting estimate, not a device-calibrated region. Actual comment visibility, crop alignment, OCR accuracy, CPU/RAM/battery use, and playback handoff must be tested on Samsung A23 and Redmi 9C before continuous LIVE use. MediaProjection/OCR can only read text that is visible in captured frames and inside the configured crop; it cannot recover comments that have scrolled away or reliably identify viewer roles. If TikTok obscures/excludes comments, or the crop cannot isolate them, reject or redesign the approach using normal user-visible settings—not by bypassing app protections. Do not treat this preview as ready for unattended LIVE playback until physical-device validation passes.
 
 ## Local playback service
 

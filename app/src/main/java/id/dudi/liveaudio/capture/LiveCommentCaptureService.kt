@@ -44,7 +44,8 @@ class LiveCommentCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
-    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val recognizerDelegate = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val recognizer by recognizerDelegate
     private val processing = AtomicBoolean(false)
     private val inbox = SongRequestInbox()
     private var lastFrameAt = 0L
@@ -140,13 +141,19 @@ class LiveCommentCaptureService : Service() {
         }
 
         val input = InputImage.fromBitmap(cropped, 0)
-        recognizer.process(input)
-            .addOnSuccessListener { result -> handleRecognizedText(result.text) }
-            .addOnFailureListener { updateNotice("OCR gagal membaca frame; sesi tetap lokal") }
-            .addOnCompleteListener {
-                cropped.recycle()
-                processing.set(false)
-            }
+        try {
+            recognizer.process(input)
+                .addOnSuccessListener { result -> handleRecognizedText(result.text) }
+                .addOnFailureListener { updateNotice("OCR gagal membaca frame; sesi tetap lokal") }
+                .addOnCompleteListener {
+                    cropped.recycle()
+                    processing.set(false)
+                }
+        } catch (_: Exception) {
+            cropped.recycle()
+            processing.set(false)
+            updateNotice("OCR belum siap; coba mulai ulang sesi")
+        }
     }
 
     /**
@@ -250,7 +257,7 @@ class LiveCommentCaptureService : Service() {
         runCatching { captureThread?.quitSafely() }
         captureThread = null
         captureHandler = null
-        runCatching { recognizer.close() }
+        if (recognizerDelegate.isInitialized()) runCatching { recognizer.close() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -262,7 +269,7 @@ class LiveCommentCaptureService : Service() {
             runCatching { imageReader?.close() }
             runCatching { projection?.stop() }
             runCatching { captureThread?.quitSafely() }
-            runCatching { recognizer.close() }
+            if (recognizerDelegate.isInitialized()) runCatching { recognizer.close() }
         }
         super.onDestroy()
     }

@@ -8,7 +8,7 @@ Android companion controller intended to provide a floating media-control panel 
 - User-started floating overlay with drag-to-move, saved position, transparency, A−/A+ size controls, and media transport buttons.
 - Local playlist import uses Android's document picker for audio files the user can access. Each import accepts up to 20 new unique tracks; playlist entries can be reviewed, removed, and cleared.
 - Local playback is owned by a foreground Android service using `MediaPlayer`, with `MediaSession` metadata and notification/system transport controls. Sequential next/previous and completion handling are implemented.
-- Song Request can currently be tested through a manual title-entry control in `MainActivity`: it matches against the local playlist, applies duplicate protection, and forwards the selected local track to `LocalPlaybackService`. The in-memory inbox holds up to 32 pending requests. TikTok LIVE comments are not ingested automatically, so viewer comments do not yet control playback.
+- Song Request supports manual title entry and an opt-in Android MediaProjection + bundled ML Kit OCR preview. After the user grants screen-capture consent for a session, the service crops a fixed lower-left comment region, runs OCR on-device, matches visible text against the local playlist, deduplicates accepted tracks, and forwards a match to `LocalPlaybackService`. The OCR integration is experimental and requires real TikTok LIVE validation on each target device before it can be considered reliable.
 - No direct StreamingIn API integration is implemented. The app remains a companion controller.
 - Device validation is still required, including simultaneous use with StreamingIn on the target Samsung A23 and Redmi 9C.
 
@@ -21,7 +21,7 @@ Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Ac
 - The manifest requests `SYSTEM_ALERT_WINDOW` so the user can explicitly enable and display the floating panel.
 - The app declares an Android `NotificationListenerService`; the user must explicitly enable Dudi Audio under Notification Access so Android can expose active media sessions through `MediaSessionManager`. The app code uses that access for YouTube Music metadata and transport controls; it does not inspect or store other notification contents. The manifest does not request INTERNET, contacts, SMS, call logs, microphone, or broad storage permissions.
 - Local playback metadata is exposed through Android MediaSession for system media controls. The app does not read notification content.
-- No TikTok comments, account data, or viewer information are collected by the current implementation because no TikTok comment integration is present.
+- The OCR preview does not connect to TikTok accounts or a TikTok API. It processes only a cropped portion of the screen frames that Android allows the user to capture. It does not upload or persist screenshots, recognized comment text, or viewer identifiers. The app still does not request INTERNET permission.
 
 ## Release and Play Protect
 
@@ -56,7 +56,7 @@ This is a local-file playlist foundation. It does **not** download YouTube Music
 
 `LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. The manual request control sends a matched local track to this action. A request is inserted after the current item; when playback is idle, the requested track can start playback. This path needs physical-device validation. Automatic TikTok comment ingestion is not implemented.
 
-## Android-only LIVE comment integration (planned, not implemented)
+## Android-only LIVE comment OCR (experimental preview; device validation required)
 
 The project is intended to remain phone-only. TikFinity Desktop's local Event API is not a viable direct transport for an Android-only setup because it expects the desktop application and its local WebSocket endpoint.
 
@@ -70,7 +70,7 @@ Implementation requirements if that feasibility test passes:
 - Provide an obvious stop control and stop capture when the user ends the session.
 - Validate CPU/RAM/battery use on Samsung A23 and Redmi 9C before enabling continuous LIVE use.
 
-Important limitations: MediaProjection/OCR can only read text that is actually visible in captured frames. It cannot guarantee complete comment delivery, recover comments that have scrolled away, or provide viewer role/identity reliably. If TikTok obscures or excludes comments from capture, this approach must be rejected rather than bypassing app protections.
+Important limitations: MediaProjection/OCR can only read text that is actually visible in captured frames and inside the configured crop. It cannot guarantee complete comment delivery, recover comments that have scrolled away, or provide viewer role/identity. The current crop is a starting estimate, not a device-calibrated region. If TikTok obscures or excludes comments from capture, or the crop does not isolate comments reliably, this approach must be rejected or redesigned using normal user-visible settings—not by bypassing app protections. Do not treat this preview as ready for unattended LIVE playback until physical-device validation passes.
 
 ## Local playback service
 

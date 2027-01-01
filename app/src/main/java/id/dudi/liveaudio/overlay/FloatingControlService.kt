@@ -18,11 +18,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import id.dudi.liveaudio.MainActivity
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
+import id.dudi.liveaudio.media.MediaSessionArtwork
 
 class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
@@ -32,6 +34,26 @@ class FloatingControlService : Service() {
     private var opacity = 235
     private var panelWidth = 0
     private var panelHeight = 0
+    private val artworkView by lazy { ImageView(this) }
+    private val trackText by lazy { TextView(this) }
+    private val artistText by lazy { TextView(this) }
+    private val artworkHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val artworkRefresh = object : Runnable {
+        override fun run() {
+            MediaSessionArtwork.current(this@FloatingControlService)?.let { track ->
+                trackText.text = track.title.ifBlank { "YouTube Music" }
+                artistText.text = track.artist
+                artworkView.setImageBitmap(track.artwork)
+                artworkView.visibility = if (track.artwork == null) View.GONE else View.VISIBLE
+            } ?: run {
+                trackText.text = "Buka YouTube Music untuk menampilkan lagu"
+                artistText.text = "Aktifkan akses notifikasi media bila diminta"
+                artworkView.setImageDrawable(null)
+                artworkView.visibility = View.GONE
+            }
+            artworkHandler.postDelayed(this, 1500)
+        }
+    }
     private val prefs by lazy { getSharedPreferences("floating_overlay", MODE_PRIVATE) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -96,6 +118,27 @@ class FloatingControlService : Service() {
         }
         head.setOnTouchListener(Drag())
         box.addView(head)
+
+        artworkView.layoutParams = LinearLayout.LayoutParams(88, 88).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        artworkView.scaleType = ImageView.ScaleType.CENTER_CROP
+        artworkView.visibility = View.GONE
+        box.addView(artworkView)
+        trackText.apply {
+            text = "Menunggu metadata YouTube Music"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        box.addView(trackText)
+        artistText.apply {
+            setTextColor(Color.LTGRAY)
+            textSize = 11f
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        box.addView(artistText)
+        artworkHandler.post(artworkRefresh)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
@@ -194,6 +237,7 @@ class FloatingControlService : Service() {
     }
 
     override fun onDestroy() {
+        artworkHandler.removeCallbacks(artworkRefresh)
         panel?.let { runCatching { wm.removeView(it) } }
         panel = null
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)

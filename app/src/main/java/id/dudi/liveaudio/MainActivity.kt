@@ -100,7 +100,7 @@ class MainActivity : Activity() {
                                     putExtra(LocalPlaybackService.EXTRA_TRACK_TITLE, track.title)
                                 }
                                 try {
-                                    startService(command)
+                                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
                                     status.text = "Permintaan '${track.title}' diteruskan ke antrean player."
                                     songRequestInput.text?.clear()
                                 } catch (error: Exception) {

@@ -46,7 +46,7 @@ jobs:
             fi
             echo "PASS: packaged APK has no INTERNET or ACCESS_NETWORK_STATE permission"
             echo
-            echo "=== APK SIGNATURE VERIFICATION ===
+            echo "=== APK SIGNATURE VERIFICATION ==="
             "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
             echo
             echo "=== SOURCE MANIFEST COMPONENTS AND PERMISSIONS ==="

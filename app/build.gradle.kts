@@ -3,7 +3,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "id.dudi.liveaudio"
     compileSdk = 35
-    defaultConfig { applicationId = "id.dudi.liveaudio"; minSdk = 26; targetSdk = 35; versionCode = 12; versionName = "1.2.0-ocr-preview" }
+    defaultConfig { applicationId = "id.dudi.liveaudio"; minSdk = 26; targetSdk = 35; versionCode = 13; versionName = "1.2.1-ocr-preview" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

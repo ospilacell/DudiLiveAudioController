@@ -168,6 +168,19 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
+            text = "Buka YouTube Music"
+            setOnClickListener {
+                val ytmIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
+                if (ytmIntent == null) {
+                    status.text = "YouTube Music belum terpasang. Pasang aplikasinya terlebih dahulu."
+                } else {
+                    ytmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(ytmIntent)
+                    status.text = "YouTube Music dibuka. Pilih dan mulai playlist di YouTube Music; setelah sesi aktif, overlay mengontrol Play/Pause/Next/Previous."
+                }
+            }
+        })
+        root.addView(Button(this).apply {
             text = "Tampilkan Floating Overlay"
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) {

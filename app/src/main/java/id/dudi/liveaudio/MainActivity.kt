@@ -8,12 +8,15 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ScrollView
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
 import id.dudi.liveaudio.media.LocalPlaybackService
+import id.dudi.liveaudio.commands.SongRequestInbox
+import id.dudi.liveaudio.commands.SongRequestResult
 import id.dudi.liveaudio.overlay.FloatingControlService
 import id.dudi.liveaudio.playlist.AudioTrack
 import id.dudi.liveaudio.playlist.PlaylistQueue
@@ -25,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var playlistStore: PlaylistStore
     private lateinit var playlistQueue: PlaylistQueue
     private lateinit var playlistItemsContainer: LinearLayout
+    private val songRequestInbox = SongRequestInbox()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +74,47 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Putar playlist lokal"
             setOnClickListener { startLocalPlaylist() }
+        })
+        val songRequestInput = EditText(this).apply {
+            hint = "Ketik judul lagu yang diminta penonton"
+            singleLine = true
+        }
+        root.addView(songRequestInput)
+        root.addView(Button(this).apply {
+            text = "Masukkan permintaan ke antrean player"
+            setOnClickListener {
+                val query = songRequestInput.text?.toString().orEmpty().trim()
+                if (query.isBlank()) {
+                    status.text = "Tulis judul lagu terlebih dahulu."
+                } else {
+                    val result = songRequestInbox.submit(query, playlistQueue.snapshot())
+                    when (result) {
+                        SongRequestResult.QUEUED -> {
+                            val track = songRequestInbox.poll()
+                            if (track == null) {
+                                status.text = "Antrean permintaan kosong."
+                            } else {
+                                val command = Intent(this@MainActivity, LocalPlaybackService::class.java).apply {
+                                    action = LocalPlaybackService.ACTION_ENQUEUE_TRACK
+                                    putExtra(LocalPlaybackService.EXTRA_TRACK_URI, track.uri)
+                                    putExtra(LocalPlaybackService.EXTRA_TRACK_TITLE, track.title)
+                                }
+                                try {
+                                    startService(command)
+                                    status.text = "Permintaan '${track.title}' diteruskan ke antrean player."
+                                    songRequestInput.text?.clear()
+                                } catch (error: Exception) {
+                                    status.text = "Player belum aktif. Putar playlist dahulu, lalu kirim ulang permintaan."
+                                    songRequestInbox.clear()
+                                }
+                            }
+                        }
+                        SongRequestResult.DUPLICATE_COMMENT, SongRequestResult.DUPLICATE_TRACK -> status.text = "Permintaan lagu yang sama sudah diterima."
+                        SongRequestResult.NO_MATCH -> status.text = "Lagu tidak ditemukan di playlist lokal."
+                        SongRequestResult.QUEUE_FULL -> status.text = "Antrean permintaan penuh."
+                    }
+                }
+            }
         })
         root.addView(Button(this).apply {
             text = "Lagu sebelumnya"

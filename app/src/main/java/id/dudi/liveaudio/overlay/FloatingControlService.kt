@@ -24,6 +24,7 @@ import android.widget.TextView
 import id.dudi.liveaudio.MainActivity
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
+import id.dudi.liveaudio.media.MediaResult
 import id.dudi.liveaudio.media.MediaSessionArtwork
 
 class FloatingControlService : Service() {
@@ -178,7 +179,7 @@ class FloatingControlService : Service() {
                         is id.dudi.liveaudio.media.MediaResult.Failed -> android.widget.Toast.makeText(
                             this@FloatingControlService, result.message, android.widget.Toast.LENGTH_SHORT
                         ).show()
-                        id.dudi.liveaudio.media.MediaResult.Sent -> Unit
+                        MediaResult.Sent -> Unit
                     }
                 }
             })

@@ -176,7 +176,7 @@ class FloatingControlService : Service() {
                     // Control the currently active Android media session (e.g. YouTube Music),
                     // not the app's separate local-file MediaPlayer.
                     when (val result = ActiveMedia.control(this@FloatingControlService, action)) {
-                        is id.dudi.liveaudio.media.MediaResult.Failed -> android.widget.Toast.makeText(
+                        is MediaResult.Failed -> android.widget.Toast.makeText(
                             this@FloatingControlService, result.message, android.widget.Toast.LENGTH_SHORT
                         ).show()
                         MediaResult.Sent -> Unit

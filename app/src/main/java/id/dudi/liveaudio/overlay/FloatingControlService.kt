@@ -119,8 +119,16 @@ class FloatingControlService : Service() {
         head.setOnTouchListener(Drag())
         box.addView(head)
 
-        artworkView.layoutParams = LinearLayout.LayoutParams(88, 88).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        // Large square artwork is the visual focus of the floating player.
+        // The bitmap is supplied by YouTube Music's active Android media session metadata.
+        artworkView.layoutParams = LinearLayout.LayoutParams(184, 184).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = 8
+        }
         artworkView.scaleType = ImageView.ScaleType.CENTER_CROP
+        artworkView.adjustViewBounds = false
+        artworkView.setBackgroundColor(Color.rgb(42, 45, 54))
+        artworkView.contentDescription = "Cover lagu yang sedang diputar"
         artworkView.visibility = View.GONE
         box.addView(artworkView)
         trackText.apply {

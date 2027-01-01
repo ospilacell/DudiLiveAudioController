@@ -1,6 +1,8 @@
 package id.dudi.liveaudio
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -12,6 +14,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ScrollView
+import android.media.projection.MediaProjectionManager
+import id.dudi.liveaudio.capture.LiveCommentCaptureService
 import id.dudi.liveaudio.media.ActiveMedia
 import id.dudi.liveaudio.media.MediaAction
 import id.dudi.liveaudio.media.LocalPlaybackService
@@ -55,6 +59,24 @@ class MainActivity : Activity() {
         })
         status = TextView(this).apply { setPadding(0, 8, 0, 12) }
         root.addView(status)
+        root.addView(TextView(this).apply {
+            text = "Uji OCR komentar LIVE: izin tangkap layar diminta setiap sesi. Hanya area kiri-bawah layar yang diproses di perangkat; tidak ada screenshot atau teks komentar yang dikirim ke server atau disimpan."
+            textSize = 12f
+            setPadding(0, 4, 0, 8)
+        })
+        root.addView(Button(this).apply {
+            text = "Mulai uji baca komentar LIVE"
+            setOnClickListener {
+                beginCommentCapturePermissionFlow()
+            }
+        })
+        root.addView(Button(this).apply {
+            text = "Hentikan pembaca komentar"
+            setOnClickListener {
+                startService(Intent(this@MainActivity, LiveCommentCaptureService::class.java).setAction(LiveCommentCaptureService.ACTION_STOP))
+                status.text = "Perintah berhenti dikirim ke pembaca komentar."
+            }
+        })
         root.addView(Button(this).apply {
             text = "Impor audio dari perangkat"
             setOnClickListener {
@@ -232,9 +254,52 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun beginCommentCapturePermissionFlow() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CAPTURE_NOTIFICATIONS)
+            return
+        }
+        launchScreenCaptureConsent()
+    }
+
+    private fun launchScreenCaptureConsent() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE_SCREEN)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CAPTURE_NOTIFICATIONS) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                launchScreenCaptureConsent()
+            } else {
+                status.text = "Izin notifikasi diperlukan agar sesi tangkap layar selalu terlihat dan bisa dihentikan. Aktifkan notifikasi aplikasi di Pengaturan."
+            }
+        }
+    }
+
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CAPTURE_SCREEN) {
+            if (resultCode == RESULT_OK && data != null) {
+                val captureIntent = Intent(this, LiveCommentCaptureService::class.java).apply {
+                    action = LiveCommentCaptureService.ACTION_START
+                    putExtra(LiveCommentCaptureService.EXTRA_RESULT_CODE, resultCode)
+                    putExtra(LiveCommentCaptureService.EXTRA_RESULT_DATA, data)
+                }
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(captureIntent) else startService(captureIntent)
+                    status.text = "Izin diterima. Pembaca komentar lokal sedang disiapkan."
+                } catch (error: Exception) {
+                    status.text = "Tidak dapat memulai pembaca komentar: ${error.localizedMessage ?: "izin sistem"}"
+                }
+            } else {
+                status.text = "Izin tangkap layar dibatalkan. Tidak ada layar yang dibaca."
+            }
+            return
+        }
         if (requestCode != REQUEST_IMPORT_AUDIO || resultCode != RESULT_OK || data == null) return
         val resolver = contentResolver
         val selected = mutableListOf<Uri>()
@@ -290,5 +355,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_IMPORT_AUDIO = 4102
+        private const val REQUEST_CAPTURE_SCREEN = 4103
+        private const val REQUEST_CAPTURE_NOTIFICATIONS = 4104
     }
 }

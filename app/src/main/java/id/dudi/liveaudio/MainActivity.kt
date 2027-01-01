@@ -90,7 +90,7 @@ class MainActivity : Activity() {
                     val result = songRequestInbox.submit(query, playlistQueue.snapshot())
                     when (result) {
                         SongRequestResult.QUEUED -> {
-                            val track = songRequestInbox.poll()
+                            val track = songRequestInbox.snapshot().firstOrNull()
                             if (track == null) {
                                 status.text = "Antrean permintaan kosong."
                             } else {
@@ -101,11 +101,11 @@ class MainActivity : Activity() {
                                 }
                                 try {
                                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
+                                    songRequestInbox.poll()
                                     status.text = "Permintaan '${track.title}' diteruskan ke antrean player."
                                     songRequestInput.text?.clear()
                                 } catch (error: Exception) {
-                                    status.text = "Player belum aktif. Putar playlist dahulu, lalu kirim ulang permintaan."
-                                    songRequestInbox.clear()
+                                    status.text = "Pengiriman gagal: ${error.localizedMessage ?: "layanan player tidak tersedia"}. Permintaan tetap disimpan; coba lagi."
                                 }
                             }
                         }

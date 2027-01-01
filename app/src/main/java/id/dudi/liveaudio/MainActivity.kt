@@ -49,7 +49,7 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 12)
         })
         root.addView(TextView(this).apply {
-            text = "PRIVASI: Aplikasi tidak meminta akses Notification Listener dan tidak membaca notifikasi. Perintah media dikirim melalui Android AudioManager ke pemutar yang sedang aktif. Tidak ada izin INTERNET pada aplikasi."
+            text = "Kontrol YouTube Music memakai Android MediaSession. Aktifkan akses media Dudi Audio pada Pengaturan Akses Notifikasi agar aplikasi dapat membaca judul, artis, cover, dan mengirim kontrol ke sesi YouTube Music. Isi notifikasi lain tidak dibaca. Tidak ada izin INTERNET."
             textSize = 12f
             setPadding(0, 8, 0, 16)
         })
@@ -202,7 +202,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(root)
         })
-        status.text = "Siap. Impor audio yang tersedia di perangkat untuk menyiapkan playlist lokal."
+        status.text = "Siap. Buka YouTube Music, mulai playlist, lalu aktifkan floating overlay untuk mengontrol sesi musik yang sedang berjalan."
         refreshPlaylistStatus()
     }
 

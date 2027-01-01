@@ -8,7 +8,7 @@ Android companion controller intended to provide a floating media-control panel 
 - User-started floating overlay with drag-to-move, saved position, transparency, A−/A+ size controls, and media transport buttons.
 - Local playlist import uses Android's document picker for audio files the user can access. Each import accepts up to 20 new unique tracks; playlist entries can be reviewed, removed, and cleared.
 - Local playback is owned by a foreground Android service using `MediaPlayer`, with `MediaSession` metadata and notification/system transport controls. Sequential next/previous and completion handling are implemented.
-- Pure Kotlin Song Request foundations exist: normalized title matching, a bounded in-memory request inbox (32 pending by default), repeated-comment cooldown, and per-session duplicate-track protection. These components have unit tests but are not connected to a TikTok comment source or the playback service. Viewer comments therefore do not currently control playback.
+- Song Request can currently be tested through a manual title-entry control in `MainActivity`: it matches against the local playlist, applies duplicate protection, and forwards the selected local track to `LocalPlaybackService`. The in-memory inbox holds up to 32 pending requests. TikTok LIVE comments are not ingested automatically, so viewer comments do not yet control playback.
 - No direct StreamingIn API integration is implemented. The app remains a companion controller.
 - Device validation is still required, including simultaneous use with StreamingIn on the target Samsung A23 and Redmi 9C.
 
@@ -47,14 +47,14 @@ The current development branch adds an Android Storage Access Framework picker f
 
 This is a local-file playlist foundation. It does **not** download YouTube Music offline files or scrape YouTube Music. Playback of user-selected local audio is implemented through the foreground service described below.
 
-## Song Request processing foundation (implemented, not yet connected to LIVE/player)
+## Song Request processing (manual local test path implemented; LIVE ingestion not implemented)
 
-`SongRequestMatcher` normalizes viewer text and matches a complete title phrase against the local playlist; ambiguous matches are rejected. `CommentDeduplicator` suppresses repeated normalized comments for a cooldown window. `SongRequestInbox` holds up to 32 pending requests by default, rejects duplicate track IDs while pending and for a bounded recent session history, and allows retry when a queue-full or no-match condition is resolved. The inbox is in-memory and is not persisted across process restarts. No component currently supplies TikTok comments to this inbox, and no adapter currently drains the inbox into `LocalPlaybackService`.
+`SongRequestMatcher` normalizes input text and matches a complete title phrase against the local playlist; ambiguous matches are rejected. `CommentDeduplicator` suppresses repeated normalized comments for a cooldown window. `SongRequestInbox` holds up to 32 pending requests by default, rejects duplicate track IDs while pending and for a bounded recent session history, and allows retry when a queue-full or no-match condition is resolved. The inbox is in-memory and is not persisted across process restarts. `MainActivity` currently exposes a manual title-entry test path that submits a request, forwards it to `LocalPlaybackService`, and removes it from the inbox after the service command is accepted. There is still no TikTok comment source.
 
 
 ### Active playback enqueue hook
 
-`LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. A caller can append a locally accessible track to the active playback session without restarting the current item; an already queued URI is ignored. This is a service-level hook only: `SongRequestInbox` is not yet connected to a TikTok comment source or to this action, and requests cannot start playback when no local playback session is active.
+`LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. The manual request control sends a matched local track to this action. A request is inserted after the current item; when playback is idle, the requested track can start playback. This path needs physical-device validation. Automatic TikTok comment ingestion is not implemented.
 
 ## Android-only LIVE comment integration (planned, not implemented)
 

@@ -32,14 +32,14 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 ## Known limitations
 
 - Overlay behavior and media-key routing vary by Android version and device manufacturer.
-- YouTube Music playlist selection/playback is still performed inside the official YouTube Music app; there is no official public API for this companion app to browse or start a YouTube Music playlist. The controller can control an already-active YouTube Music session. TikTok comment automation and direct StreamingIn integration are not implemented.
+- YouTube Music playlist selection/playback is still performed inside the official YouTube Music app; there is no official public API for this companion app to browse or start a YouTube Music playlist. The controller can control an already-active YouTube Music session. TikTok comment ingestion is available only as the experimental screen-capture OCR preview described below; direct StreamingIn integration is not implemented.
 - A green CI build confirms compilation and artifact upload only; it does not prove the app works correctly on a physical device.
 
 ## Pull request validation
 
 - The Android debug build and APK audit workflow also runs for pull requests targeting `main`.
 - Unit tests cover command policy, title matching (including accents and ambiguous titles), comment deduplication, request queue limits, retry behavior, and session-level duplicate-track protection.
-- Playlist acquisition/download and TikTok LIVE comment ingestion are not implemented in this revision.
+- Playlist acquisition/download is not implemented. TikTok LIVE comment ingestion is experimental and uses the opt-in OCR preview, not an official TikTok API.
 
 ## Local playlist import (incremental work)
 
@@ -47,14 +47,14 @@ The current development branch adds an Android Storage Access Framework picker f
 
 This is a local-file playlist foundation. It does **not** download YouTube Music offline files or scrape YouTube Music. Playback of user-selected local audio is implemented through the foreground service described below.
 
-## Song Request processing (manual local test path implemented; LIVE ingestion not implemented)
+## Song Request processing (manual path and experimental OCR preview)
 
 `SongRequestMatcher` normalizes input text and matches a complete title phrase against the local playlist; ambiguous matches are rejected. `CommentDeduplicator` suppresses repeated normalized comments for a cooldown window. `SongRequestInbox` holds up to 32 pending requests by default, rejects duplicate track IDs while pending and for a bounded recent session history, and allows retry when a queue-full or no-match condition is resolved. The inbox is in-memory and is not persisted across process restarts. `MainActivity` currently exposes a manual title-entry test path that submits a request, forwards it to `LocalPlaybackService`, and removes it from the inbox after the service command is accepted. There is still no TikTok comment source.
 
 
 ### Active playback enqueue hook
 
-`LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. The manual request control sends a matched local track to this action. A request is inserted after the current item; when playback is idle, the requested track can start playback. This path needs physical-device validation. Automatic TikTok comment ingestion is not implemented.
+`LocalPlaybackService` exposes `ACTION_ENQUEUE_TRACK` with `EXTRA_TRACK_URI` and `EXTRA_TRACK_TITLE`. The manual request control and experimental OCR preview send a matched local track to this action. A request is inserted after the current item; when playback is idle, the requested track can start playback. Both paths need physical-device validation. OCR only sees visible text inside its configured crop and is not a complete LIVE comment feed.
 
 ## Android-only LIVE comment OCR (experimental preview; device validation required)
 

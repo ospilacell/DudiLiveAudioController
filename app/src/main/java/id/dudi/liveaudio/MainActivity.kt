@@ -77,7 +77,7 @@ class MainActivity : Activity() {
         })
         val songRequestInput = EditText(this).apply {
             hint = "Ketik judul lagu yang diminta penonton"
-            singleLine = true
+            setSingleLine(true)
         }
         root.addView(songRequestInput)
         root.addView(Button(this).apply {

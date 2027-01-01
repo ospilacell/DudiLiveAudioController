@@ -1,6 +1,8 @@
 package id.dudi.liveaudio
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -65,8 +67,7 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Mulai uji baca komentar LIVE"
             setOnClickListener {
-                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE_SCREEN)
+                beginCommentCapturePermissionFlow()
             }
         })
         root.addView(Button(this).apply {
@@ -253,6 +254,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun beginCommentCapturePermissionFlow() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CAPTURE_NOTIFICATIONS)
+            return
+        }
+        launchScreenCaptureConsent()
+    }
+
+    private fun launchScreenCaptureConsent() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE_SCREEN)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CAPTURE_NOTIFICATIONS) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                launchScreenCaptureConsent()
+            } else {
+                status.text = "Izin notifikasi diperlukan agar sesi tangkap layar selalu terlihat dan bisa dihentikan. Aktifkan notifikasi aplikasi di Pengaturan."
+            }
+        }
+    }
+
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -330,5 +356,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_IMPORT_AUDIO = 4102
         private const val REQUEST_CAPTURE_SCREEN = 4103
+        private const val REQUEST_CAPTURE_NOTIFICATIONS = 4104
     }
 }

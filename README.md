@@ -14,7 +14,7 @@ Android companion controller intended to provide a floating media-control panel 
 
 ## Build
 
-Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a **debug APK** on pushes to `main` and on manual runs. The debug artifact is for testing, not a production release.
+Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a **debug APK** on pushes to `main`, the development branches, and on manual runs. The debug artifact is for testing, not a production release.
 
 ## Permissions and privacy
 

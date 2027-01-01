@@ -40,8 +40,13 @@ jobs:
             echo
             echo "=== PACKAGED PERMISSIONS (MERGED APK MANIFEST) ==="
             "$TOOLS/aapt" dump permissions "$APK"
+            if "$TOOLS/aapt" dump permissions "$APK" | grep -Eq "android.permission.(INTERNET|ACCESS_NETWORK_STATE)"; then
+              echo "Unexpected network permission found in packaged APK" >&2
+              exit 1
+            fi
+            echo "PASS: packaged APK has no INTERNET or ACCESS_NETWORK_STATE permission"
             echo
-            echo "=== APK SIGNATURE VERIFICATION ==="
+            echo "=== APK SIGNATURE VERIFICATION ===
             "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
             echo
             echo "=== SOURCE MANIFEST COMPONENTS AND PERMISSIONS ==="

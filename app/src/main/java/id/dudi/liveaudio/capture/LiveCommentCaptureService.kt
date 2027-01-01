@@ -66,6 +66,14 @@ class LiveCommentCaptureService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (isStopped) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (projection != null) {
+            updateNotice("Pembaca komentar sudah aktif")
+            return START_NOT_STICKY
+        }
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val resultData = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         if (resultData == null || resultCode != android.app.Activity.RESULT_OK) {

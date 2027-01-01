@@ -32,7 +32,7 @@ A successful GitHub Actions build does not mean Google Play Protect has approved
 ## Known limitations
 
 - Overlay behavior and media-key routing vary by Android version and device manufacturer.
-- YouTube Music playlist acquisition/download, TikTok comment automation, and direct StreamingIn integration are not implemented.
+- YouTube Music playlist selection/playback is still performed inside the official YouTube Music app; there is no official public API for this companion app to browse or start a YouTube Music playlist. The controller can control an already-active YouTube Music session. TikTok comment automation and direct StreamingIn integration are not implemented.
 - A green CI build confirms compilation and artifact upload only; it does not prove the app works correctly on a physical device.
 
 ## Pull request validation

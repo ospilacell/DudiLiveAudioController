@@ -19,7 +19,7 @@ Open this repository in Android Studio with JDK 17 and Android SDK 35. GitHub Ac
 ## Permissions and privacy
 
 - The manifest requests `SYSTEM_ALERT_WINDOW` so the user can explicitly enable and display the floating panel.
-- The manifest does not request Notification Listener, INTERNET, contacts, SMS, call logs, microphone, or broad storage permissions.
+- The app declares an Android `NotificationListenerService`; the user must explicitly enable Dudi Audio under Notification Access so Android can expose active media sessions through `MediaSessionManager`. The app code uses that access for YouTube Music metadata and transport controls; it does not inspect or store other notification contents. The manifest does not request INTERNET, contacts, SMS, call logs, microphone, or broad storage permissions.
 - Local playback metadata is exposed through Android MediaSession for system media controls. The app does not read notification content.
 - No TikTok comments, account data, or viewer information are collected by the current implementation because no TikTok comment integration is present.
 
